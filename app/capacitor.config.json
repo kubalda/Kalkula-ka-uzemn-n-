@@ -1,0 +1,6 @@
+{
+  "appId": "cz.sbprojekt.uzemneni",
+  "appName": "Kalkulačka uzemnění",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0d1117" }
+}

@@ -1,0 +1,12 @@
+// Použití: ./gradlew --init-script ../scripts/maven-mirror.gradle assembleDebug
+// Jen pro sestavení v prostředí, kde Maven Central (repo.maven.apache.org) vrací 429 → zrcadlo Google.
+def MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def fix = { repos ->
+  repos.all { repo ->
+    if (repo instanceof MavenArtifactRepository && repo.url.toString().contains('repo.maven.apache.org')) {
+      repo.setUrl(MIRROR)
+    }
+  }
+}
+settingsEvaluated { s -> fix(s.pluginManagement.repositories); fix(s.dependencyResolutionManagement.repositories) }
+allprojects { fix(repositories); buildscript { fix(repositories) } }

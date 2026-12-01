@@ -1,0 +1,63 @@
+{
+  "name": "kalkulacka-uzemneni",
+  "productName": "Kalkulačka uzemnění",
+  "version": "2.0.0",
+  "description": "Výpočet uzemnění DTS/ÚS dle PNE 33 0000-4 ed.6",
+  "author": "SB projekt",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "sync": "node scripts/sync-www.js",
+    "start": "npm run sync && electron .",
+    "build:win": "npm run sync && electron-builder --win --x64",
+    "cap:sync": "npm run sync && npx cap sync android"
+  },
+  "build": {
+    "appId": "cz.sbprojekt.uzemneni",
+    "productName": "Kalkulačka uzemnění",
+    "copyright": "SB projekt",
+    "files": [
+      "electron/**",
+      "www/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
+      "artifactName": "Kalkulacka-uzemneni-${version}-win-x64.${ext}"
+    },
+    "portable": {
+      "artifactName": "Kalkulacka-uzemneni-${version}.${ext}"
+    },
+    "afterPack": "scripts/after-pack.js"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "pe-library": "^1.0.1",
+    "resedit": "^2.0.3"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11"
+  }
+}
