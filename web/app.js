@@ -909,6 +909,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const cap = window.Capacitor;
     const isAndroidApp = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
     const isDesktopApp = !!window.uzemneniApp;
+    // Webová verze (GitHub Pages) nemá kam vést odkaz na Projekt Manager
+    if (/github\.io$/.test(location.hostname)) document.querySelectorAll('.pm-link').forEach((el) => el.remove());
     if (isAndroidApp || isDesktopApp) {
         document.documentElement.classList.add('is-app');
         document.querySelectorAll('.pm-link').forEach((a) => a.remove());
