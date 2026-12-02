@@ -165,14 +165,22 @@ test('R_tMAX = 2·U_vTp/I_RES – tab. 5.1 PNE 33 3301-1 ed.2', () => {
   near(C.assess({ R: 1, building: 'dts_stozar', system: 'KK', strict: true }).checks[0].max, 3.75, 'čl. 5.1.1', 1e-9);
 });
 
-test('Posouzení ÚS – R_E,max = k·U/I + R_tMAX', () => {
-  const a = C.assess({ R: 11, building: 'us_1sloup', system: 'KK', UvTp: 75, IE: 30 });
+test('Posouzení ÚS – U_vTp vždy 25 V, R_E,max = k·U/I + R_tMAX', () => {
+  // zadaných 75 V se u ÚS ignoruje → 25 V
+  const a = C.assess({ R: 4, building: 'us_1sloup', system: 'KK', UvTp: 75, IE: 30 });
   const us = a.checks.find((c) => c.key === 'us');
-  near(us.max, 12.5, 'R_E,max (k=5)', 1e-9); assert.ok(us.ok);
-  assert.ok(!a.checks.find((c) => c.key === 'rtmax').ok); // 11 > 5
+  assert.strictEqual(us.UvTp, 25);
+  near(us.max, 5 * 25 / 30, 'R_E,max (k=5, 25 V)', 1e-9); assert.ok(us.ok); // 4 ≤ 4,17
+  const rt = a.checks.find((c) => c.key === 'rtmax');
+  assert.strictEqual(rt.UvTp, 25);
+  near(rt.max, 2 * 25 / 30, 'R_tMAX 2·25/30', 1e-9); assert.ok(!rt.ok); // 4 > 1,67
   const b = C.assess({ R: 11, building: 'us_1sloup', system: 'KKK', UvTp: 150, IE: 60 });
-  near(b.checks.find((c) => c.key === 'us').max, 18.75, 'R_E,max (k=7,5)', 1e-9);
-  near(b.checks.find((c) => c.key === 'rtmax').max, 5, 'R_tMAX 2·150/60', 1e-9);
+  near(b.checks.find((c) => c.key === 'us').max, 7.5 * 25 / 60, 'R_E,max (k=7,5, 25 V)', 1e-9);
+  near(b.checks.find((c) => c.key === 'rtmax').max, 2 * 25 / 60, 'R_tMAX 2·25/60', 1e-9);
+  // bez zadání U_vTp také 25 V
+  assert.strictEqual(C.assess({ R: 1, building: 'us_stozar', system: 'KK' }).checks[0].UvTp, 25);
+  // DTS zůstává 75 / 150 V
+  assert.strictEqual(C.assess({ R: 1, building: 'dts_1sloup', system: 'KK', UvTp: 150 }).checks[0].UvTp, 150);
 });
 
 test('Výkopy – sloup 3 kruhy a kiosk s 2 pásky', () => {
@@ -213,7 +221,7 @@ test('Přísnější podmínka 1,5·U_vTp se zapíná sama (stožár + ρ < 50 �
   near(run('dts_stozar', 40).max, 3.75, 'stožár, ρ 40 → 1,5·75/30', 1e-9);
   near(run('dts_stozar', 50).max, 5, 'stožár, ρ 50 → běžná 2·75/30', 1e-9);
   near(run('dts_1sloup', 40).max, 5, 'jednosloup, ρ 40 → běžná', 1e-9);
-  near(run('us_stozar', 30).max, 3.75, 'ÚS stožár, ρ 30 → přísnější', 1e-9);
+  near(run('us_stozar', 30).max, 1.5 * 25 / 30, 'ÚS stožár, ρ 30 → přísnější 1,5·25/30', 1e-9);
 });
 
 test('Atypický tvar: náhradní průměr z plochy (3-7), η_OO 0,69', () => {

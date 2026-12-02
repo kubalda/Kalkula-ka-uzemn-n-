@@ -197,7 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
             c.setAttribute('aria-checked', on ? 'true' : 'false');
         });
     }
-    tsTyp.addEventListener('change', () => { state.dims.custom = null; markTs(); buildPicker(); update(); });
+    tsTyp.addEventListener('change', () => { state.dims.custom = null; markTs(); buildPicker(); update(); if (typeof markQuest === 'function' && current !== 'title') markQuest(current); });
 
     // ─── SBĚR VSTUPU ───────────────────────────────────────────────
     function readInput() {
@@ -214,7 +214,7 @@ document.addEventListener('DOMContentLoaded', () => {
             a0: num(d.a0), b0: num(d.b0),
             Lp: num(d.Lp), nStrips: shapeOf(tsTyp.value) === 'pole' ? 1 : parseInt(d.nStrips, 10) || 1,
             nRods: parseInt(d.nRods, 10), etaTnOverride: num(d.etaTn),
-            UvTp: parseInt($('u-vtp').value, 10), IE: num($('i-e').value)
+            UvTp: C.BUILDINGS[tsTyp.value].us ? CFG.U_VTP_US : parseInt($('u-vtp').value, 10), IE: num($('i-e').value)
         };
         if (!(input.etaTnOverride > 0)) input.etaTnOverride = undefined;
         if (state.dims.custom && state.dims.custom.rings) input.custom = state.dims.custom; // atypický tvar z modelu
@@ -434,7 +434,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (c.key === 'rtmax') {
                 html += `<li>${c.ok ? '✅' : '❌'} ${texInline(`R_{tMAX} = ${T(c.factor, c.factor % 1 ? 1 : 0)} \\cdot \\frac{U_{vTp}}{I_{RES}} = ${T(c.factor, c.factor % 1 ? 1 : 0)} \\cdot \\frac{${c.UvTp}}{${T(c.IE, c.IE % 1 ? 1 : 0)}} = ${T(c.max)}\\,\\Omega`)}
                     → R = <strong>${F(c.R)} Ω</strong> ${c.ok ? '≤' : '>'} ${F(c.max)} Ω → <strong>${c.ok ? 'VYHOVUJE' : 'NEVYHOVUJE'}</strong>
-                    <div class="ref">${esc(c.clause)}. U<sub>vTp</sub> = ${c.UvTp} V (${c.UvTp === 75 ? 'oblast A – DTS se společným uzemněním vn a nn' : 'oblast B'}), I<sub>RES</sub> = ${F(c.IE, 0)} A${c.IE > CFG.IE_MIN ? ' (skutečný proud vyšší než 30 A)' : ' (TST 0017 kap. 3.2.6.2)'}.</div></li>`;
+                    <div class="ref">${esc(c.clause)}. U<sub>vTp</sub> = ${c.UvTp} V (${c.UvTp === CFG.U_VTP_US ? 'úsekový spínač – pevně dle normy' : c.UvTp === 75 ? 'oblast A – DTS se společným uzemněním vn a nn' : 'oblast B'}), I<sub>RES</sub> = ${F(c.IE, 0)} A${c.IE > CFG.IE_MIN ? ' (skutečný proud vyšší než 30 A)' : ' (TST 0017 kap. 3.2.6.2)'}.</div></li>`;
             } else {
                 html += `<li>${c.ok ? '✅' : '❌'} ${texInline(`R_{E,max} = k \\cdot \\frac{U_{vTp}}{I_E} = ${T(c.k, c.k % 1 ? 1 : 0)} \\cdot \\frac{${c.UvTp}}{${T(c.IE, c.IE % 1 ? 1 : 0)}} = ${T(c.max)}\\,\\Omega`)}
                     → R = <strong>${F(c.R)} Ω</strong> ${c.ok ? '≤' : '>'} ${F(c.max)} Ω → <strong>${c.ok ? 'VYHOVUJE' : 'NEVYHOVUJE'}</strong>
@@ -771,15 +771,63 @@ document.addEventListener('DOMContentLoaded', () => {
     const SCREENS = ['title', 'mereni', 'rho', 'stavba', 'zemnic', 'posouzeni', 'model'];
     const QUEST = ['mereni', 'rho', 'stavba', 'zemnic', 'posouzeni', 'model', 'protokol'];
     let current = 'title';
+    let reached = -1; // nejvzdálenější krok, na který se uživatel už dostal (do něj se dá klikem vrátit)
+    const isUS = () => !!C.BUILDINGS[tsTyp.value].us;
+    // u ÚS se na dotykové napětí neptáme – platí pevně 25 V
+    const skipped = (name) => name === 'posouzeni' && isUS();
     function markQuest(name) {
         const at = QUEST.indexOf(name);
+        if (at > reached) reached = at;
         document.querySelectorAll('#quest li').forEach((li) => {
             const i = QUEST.indexOf(li.dataset.q);
+            const skip = skipped(li.dataset.q);
+            const canGo = !skip && i !== at && i <= reached;
             li.classList.toggle('active', i === at);
             li.classList.toggle('done', i < at);
+            li.classList.toggle('skipped', skip);
+            li.classList.toggle('clickable', canGo);
+            li.tabIndex = canGo ? 0 : -1;
+            li.setAttribute('role', 'button');
+            li.setAttribute('aria-disabled', canGo ? 'false' : 'true');
+            li.title = skip ? 'Úsekový spínač: dotykové napětí pevně 25 V' : canGo ? 'Přejít na krok' : '';
             if (i === at) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
         });
     }
+    /** Klik na záložku: zpět kamkoli, dopředu jen na už navštívené kroky a jen přes vyplněné údaje. */
+    async function goToQuest(target) {
+        const ti = QUEST.indexOf(target);
+        if (ti < 0 || ti > reached || skipped(target)) return;
+        const onProtocol = !$('protocol-wrapper').classList.contains('hidden');
+        const from = onProtocol ? QUEST.length - 1 : QUEST.indexOf(current);
+        if (ti === from) return;
+        // dopředu: zkontrolovat všechny kroky mezi tím
+        if (ti > from) {
+            for (let i = Math.max(from, 0); i < ti; i++) {
+                const q = QUEST[i];
+                const err = CHECKS[q] && CHECKS[q]();
+                if (err) { leaveProtocol(); show(q); formError(err, 'msgs-' + q); return; }
+            }
+        }
+        if (target === 'protokol') { $('calc-btn').click(); return; }
+        leaveProtocol();
+        if (target === 'model') enterModel(); else show(target);
+    }
+    function leaveProtocol() {
+        if ($('protocol-wrapper').classList.contains('hidden')) return;
+        $('protocol-wrapper').classList.add('hidden');
+        $('input-wrapper').classList.remove('hidden');
+        placeQuestBar(false);
+    }
+    /** Lišta se záložkami je vidět i nad protokolem (při tisku skrytá). */
+    function placeQuestBar(onProtocol) {
+        const top = $('game-top');
+        if (onProtocol) $('proto-head').appendChild(top);
+        else $('input-wrapper').prepend(top);
+    }
+    document.querySelectorAll('#quest li').forEach((li) => {
+        li.addEventListener('click', () => goToQuest(li.dataset.q));
+        li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goToQuest(li.dataset.q); } });
+    });
     function show(name) {
         current = name;
         SCREENS.forEach((n) => $('scr-' + n).classList.toggle('hidden', n !== name));
@@ -801,17 +849,21 @@ document.addEventListener('DOMContentLoaded', () => {
     function next() {
         const err = CHECKS[current] && CHECKS[current]();
         if (err) { const box = $('msgs-' + current); box.innerHTML = ''; formError(err, 'msgs-' + current); return; }
-        if (current === 'posouzeni') { enterModel(); return; }
+        if (current === 'posouzeni' || (current === 'zemnic' && isUS())) { enterModel(); return; }
         show(SCREENS[SCREENS.indexOf(current) + 1]);
     }
-    function back() { show(SCREENS[Math.max(1, SCREENS.indexOf(current) - 1)]); }
+    function back() {
+        let i = Math.max(1, SCREENS.indexOf(current) - 1);
+        if (skipped(SCREENS[i])) i--;
+        show(SCREENS[i]);
+    }
     document.querySelectorAll('[data-next]').forEach((b) => b.addEventListener('click', next));
     document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => (current === 'mereni' ? show('title') : back())));
     $('start-btn').addEventListener('click', () => show('mereni'));
     // Enter = Další (mimo model a tlačítka)
     $('input-wrapper').addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' || current === 'title' || current === 'model') return;
-        if (e.target.tagName === 'BUTTON') return;
+        if (e.target.tagName === 'BUTTON' || e.target.closest('#quest')) return;
         e.preventDefault(); next();
     });
     // volba U_vTp dlaždicemi → skrytý select
@@ -832,7 +884,7 @@ document.addEventListener('DOMContentLoaded', () => {
         show('model');
         update();
     }
-    $('prev-btn').addEventListener('click', () => show('posouzeni'));
+    $('prev-btn').addEventListener('click', () => show(isUS() ? 'zemnic' : 'posouzeni'));
 
     // ─── ODEMČENÍ TVARU (atypický zemnič) ─────────────────────────
     function updateModelTools() {
@@ -893,13 +945,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!window.katex) { formError('Nepodařilo se načíst KaTeX (vendor/katex) – vzorce nelze vykreslit.'); return; }
         $('input-wrapper').classList.add('hidden');
         $('protocol-wrapper').classList.remove('hidden');
+        placeQuestBar(true);
         markQuest('protokol');
         await generateProtocol();
         window.scrollTo({ top: 0, behavior: 'smooth' });
     });
     $('back-btn').addEventListener('click', () => {
-        $('protocol-wrapper').classList.add('hidden');
-        $('input-wrapper').classList.remove('hidden');
+        leaveProtocol();
         show('model');
     });
 

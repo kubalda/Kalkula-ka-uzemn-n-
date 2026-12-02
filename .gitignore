@@ -13,3 +13,4 @@ app/android/keystore.properties
 *.jks
 *.keystore
 preview/
+nahled-2.0.1/

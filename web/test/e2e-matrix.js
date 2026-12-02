@@ -13,7 +13,7 @@ const NEED = {
   KKK: ['dle vztahu (3-13)', 'Výkop (3)', 'D₃ ='],
   KKP: ['dle vztahu (3-3)', 'dle vztahu (3-14)', 'Výkop (P)'],
   KKT: ['dle vztahu (3-5)', 'dle vztahu (3-11)', 'dle vztahu (3-10)', 'dle vztahu (3-15)', 'tyč SR02'],
-  us: ['čl. 3.4.3.1.2 c)', 'R_{E,max}']
+  us: ['čl. 3.4.3.1.2 c)', 'R_{E,max}', 'UvTp = 25 V (úsekový spínač']
 };
 (async () => {
   const b = await chromium.launch();
@@ -27,7 +27,8 @@ const NEED = {
       await p.fill('#rho-measured', '120'); await p.click('#scr-rho [data-next]');
       await p.click(`.ts-card[data-ts="${ts}"]`); await p.click('#scr-stavba [data-next]');
       await p.locator('#image-picker .picker-card').nth(idx).click(); await p.click('#scr-zemnic [data-next]');
-      await p.click('#next-btn'); await p.waitForSelector('#scr-model:not(.hidden)');
+      if (!ts.startsWith('us_')) await p.click('#next-btn'); // ÚS: Posouzení se přeskakuje (25 V)
+      await p.waitForSelector('#scr-model:not(.hidden)');
       await p.click('#calc-btn'); await p.waitForSelector('#proto-pages .a4');
       await p.waitForTimeout(150);
       const info = await p.evaluate(() => ({

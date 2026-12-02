@@ -19,7 +19,7 @@ const CASES = [
   { name: 'kiosk-KKP2', ts: 'dts_kiosk', idx: 1, dims: { a0: 3.5, b0: 3, Lp: 12.5, nStrips: '2' }, expect: 9.23 },
   { name: 'kiosk-KKT10', ts: 'dts_kiosk', idx: 2, dims: { a0: 3.5, b0: 3, nRods: '10', etaTn: 0.70 }, expect: 12.00 },
   { name: 'kiosk-KKT10-grafP1', ts: 'dts_kiosk', idx: 2, dims: { a0: 3.5, b0: 3, nRods: '10' } },
-  { name: 'US-KK-150V', ts: 'us_1sloup', idx: 0, dims: { Dbase: 0.5 }, us: { uvtp: '150' }, expect: 17.64, limitExpected: '=10,00' },
+  { name: 'US-KK-25V', ts: 'us_1sloup', idx: 0, dims: { Dbase: 0.5 }, us: true, expect: 17.64, limitExpected: '=1,67' },
   { name: 'sloup-KK-atyp-vysek', ts: 'dts_1sloup', idx: 0, dims: { Dbase: 0.5 }, atyp: true, expectAbove: 17.64 },
   { name: 'stozar-rho40-prisnejsi', ts: 'dts_stozar', idx: 0, dims: { Dbase: 0.5 }, rho: 40, strictExpected: true }
 ];
@@ -58,10 +58,8 @@ const CASES = [
     await page.click('#scr-stavba [data-next]');
     await page.locator('#image-picker .picker-card').nth(c.idx).click();
     await page.click('#scr-zemnic [data-next]');
-    if (c.us) {
-      await page.click(`label.choice:has(input[name="uvtp-choice"][value="${c.us.uvtp}"])`);
-    }
-    await page.click('#next-btn');
+    // ÚS: na dotykové napětí se neptá (pevně 25 V) → rovnou model
+    if (!c.us) await page.click('#next-btn');
     await page.waitForSelector('#scr-model:not(.hidden)');
     for (const [k, v] of Object.entries(c.dims)) {
       const el = page.locator('#dim-' + k);
@@ -101,7 +99,7 @@ const CASES = [
     }));
     if (c.expectAbove && !(R > c.expectAbove)) ok = false; // výsek → menší plocha → vyšší odpor
     if (c.atyp && !(await page.evaluate(() => /atypický tvar/.test(document.getElementById('proto-pages').textContent)))) ok = false;
-    if (c.limitExpected && !info.checks.some((t) => t.includes(c.limitExpected))) ok = false; // 2·150/30 = 10 Ω
+    if (c.limitExpected && !info.checks.some((t) => t.includes(c.limitExpected))) ok = false; // ÚS: 2·25/30 = 1,67 Ω
     if (c.strictExpected && !info.checks.some((t) => /1,5⋅UvTp/.test(t) && /3,75/.test(t))) ok = false;
     if (info.overflow || info.pages < 1) ok = false; // nic nesmí přetékat přes stránku
     if (info.katex < 3 || info.katexErr || !info.svg || !info.fontInter || !info.katexFont) ok = false;

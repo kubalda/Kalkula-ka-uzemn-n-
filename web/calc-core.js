@@ -45,6 +45,8 @@
     // Zemní proud I_E / I_RES [A] – min. 30 A dle TST 0017 kap. 3.2.6.2 (vyšší skutečný → vyšší)
     IE_MIN: 30,
     U_VTP_OPTIONS: [75, 150],
+    // ÚS (úsekový spínač): dovolené dotykové napětí pevně 25 V – volba 75/150 V se u ÚS nenabízí
+    U_VTP_US: 25,
 
     // OTEVŘENÝ BOD 2: koeficient K podle měsíce – obr. č. 2 PNE 33 0000-1 ed.7 (str. 43), čl. 6.3.2.2.
     // Hodnoty dle zadání (tolerance ±0,05). Kontrolní digitalizace obr. 2 (hodnota na svislé
@@ -561,14 +563,15 @@
   // POSOUZENÍ
   // ---------------------------------------------------------------------------
   /**
-   * p = { R, building, system, UvTp (75|150, výchozí 75), IE (≥ 30 A, výchozí 30), strict (1,5·U_vTp) }
+   * p = { R, building, system, UvTp (75|150, výchozí 75; u ÚS vždy 25), IE (≥ 30 A, výchozí 30), strict (1,5·U_vTp) }
    */
   function assess(p) {
     var b = BUILDINGS[p.building], sys = SYSTEMS[p.system];
     var UvTp = p.UvTp == null || isNaN(p.UvTp) ? 75 : p.UvTp;
+    if (b && b.us) UvTp = CONFIG.U_VTP_US; // ÚS: vždy 25 V, zadaná hodnota se ignoruje
     var IE = p.IE == null || isNaN(p.IE) ? CONFIG.IE_MIN : p.IE;
     if (!(IE >= CONFIG.IE_MIN)) throw err('Zemní proud I_E nesmí být nižší než ' + CONFIG.IE_MIN + ' A.');
-    if (CONFIG.U_VTP_OPTIONS.indexOf(UvTp) < 0) throw err('U_vTp musí být 75 V nebo 150 V.');
+    if (!(b && b.us) && CONFIG.U_VTP_OPTIONS.indexOf(UvTp) < 0) throw err('U_vTp musí být 75 V nebo 150 V.');
     var out = { checks: [] };
     var f = p.strict ? CONFIG.RTMAX_FACTOR_STRICT : CONFIG.RTMAX_FACTOR;
     var RtMax = f * UvTp / IE;
