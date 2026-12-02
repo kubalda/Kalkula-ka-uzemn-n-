@@ -45,8 +45,12 @@
     // Zemní proud I_E / I_RES [A] – min. 30 A dle TST 0017 kap. 3.2.6.2 (vyšší skutečný → vyšší)
     IE_MIN: 30,
     U_VTP_OPTIONS: [75, 150],
-    // ÚS (úsekový spínač): dovolené dotykové napětí pevně 25 V – volba 75/150 V se u ÚS nenabízí
-    U_VTP_US: 25,
+    // ÚS (úsekový spínač): předpokládané dovolené dotykové napětí pevně 150 V – venkovní vedení vn
+    // v obcích / u silnic, lidé obutí: PNE 33 0000-1 ed.7 tab. č. 4, bod 2 b); TST 0017 čl. 3.2.6.2.3
+    // („vychází se z tabulky uvedené v PNE 33 0000-1“). ÚS se posuzuje jen podmínkou
+    // R_E ≤ k · U_vTp / I_E (PNE 33 0000-1 čl. 3.4.3.1.2 c)); R_tMAX se u ÚS nepočítá.
+    U_VTP_US: 150,
+    U_VTP_US_CLAUSE: 'úsekový spínač – venkovní vedení vn v obcích, PNE 33 0000-1 ed.7 tab. č. 4 bod 2 b); ČEZd TST 0017r00 čl. 3.2.6.2.3',
 
     // OTEVŘENÝ BOD 2: koeficient K podle měsíce – obr. č. 2 PNE 33 0000-1 ed.7 (str. 43), čl. 6.3.2.2.
     // Hodnoty dle zadání (tolerance ±0,05). Kontrolní digitalizace obr. 2 (hodnota na svislé
@@ -568,14 +572,14 @@
   function assess(p) {
     var b = BUILDINGS[p.building], sys = SYSTEMS[p.system];
     var UvTp = p.UvTp == null || isNaN(p.UvTp) ? 75 : p.UvTp;
-    if (b && b.us) UvTp = CONFIG.U_VTP_US; // ÚS: vždy 25 V, zadaná hodnota se ignoruje
+    if (b && b.us) UvTp = CONFIG.U_VTP_US; // ÚS: vždy 150 V, zadaná hodnota se ignoruje
     var IE = p.IE == null || isNaN(p.IE) ? CONFIG.IE_MIN : p.IE;
     if (!(IE >= CONFIG.IE_MIN)) throw err('Zemní proud I_E nesmí být nižší než ' + CONFIG.IE_MIN + ' A.');
     if (!(b && b.us) && CONFIG.U_VTP_OPTIONS.indexOf(UvTp) < 0) throw err('U_vTp musí být 75 V nebo 150 V.');
     var out = { checks: [] };
     var f = p.strict ? CONFIG.RTMAX_FACTOR_STRICT : CONFIG.RTMAX_FACTOR;
     var RtMax = f * UvTp / IE;
-    out.checks.push({
+    if (!(b && b.us)) out.checks.push({ // R_tMAX (PNE 33 3301-1) jen pro DTS; ÚS viz níže
       key: 'rtmax', label: 'R ≤ R_tMAX = ' + f + ' · U_vTp / I_RES',
       clause: 'PNE 33 3301-1 ed.2 čl. 5.1, vzorec (3), tab. 5.1' + (p.strict ? '; přísnější podmínka čl. 5.1.1 (4) – stožárová stavba (příhradový / hraněný stožár) a ρ_vyp < 50 Ωm' : ''),
       factor: f, UvTp: UvTp, IE: IE, max: RtMax, R: p.R, ok: p.R <= RtMax
@@ -585,6 +589,7 @@
       var REmax = k * UvTp / IE;
       out.checks.push({
         key: 'us', label: 'R_E ≤ k · U_vTp / I_E', clause: 'PNE 33 0000-1 čl. 3.4.3.1.2 c); TST 0017 kap. 3.2.6.2',
+        uvtpClause: CONFIG.U_VTP_US_CLAUSE,
         k: k, UvTp: UvTp, IE: IE, max: REmax, R: p.R, ok: p.R <= REmax
       });
     }

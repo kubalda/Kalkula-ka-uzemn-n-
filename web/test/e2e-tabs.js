@@ -65,7 +65,7 @@ async function walk(page, ts, { stopAtModel = true } = {}) {
     await page.focus('#quest li[data-q="rho"]'); await page.keyboard.press('Enter');
     ok(`${tag}: záložka jde ovládat i Enterem`, await visible(page, 'scr-rho'));
 
-    // ── ÚS: Posouzení se přeskočí, 25 V
+    // ── ÚS: Posouzení se přeskočí, 150 V
     await walk(page, 'us_1sloup');
     ok(`${tag}: ÚS – po zemniči rovnou Model (bez otázky na napětí)`, (await visible(page, 'scr-model')) && !(await visible(page, 'scr-posouzeni')));
     ok(`${tag}: ÚS – záložka Posouzení označená jako přeskočená`, await page.evaluate(() => document.querySelector('#quest li[data-q="posouzeni"]').classList.contains('skipped')));
@@ -80,8 +80,8 @@ async function walk(page, ts, { stopAtModel = true } = {}) {
     await page.click('#calc-btn');
     await page.waitForSelector('#protocol-wrapper:not(.hidden)');
     const checks = await page.$$eval('.check-list li', (ls) => ls.map((l) => l.textContent.replace(/\s+/g, ' ')));
-    ok(`${tag}: ÚS – protokol počítá s 25 V`, checks.length === 2 && checks.every((t) => /U\s*vTp\s*=\s*25 V/.test(t) || /25/.test(t)), checks.map((t) => t.slice(0, 90)).join(' | '));
-    ok(`${tag}: ÚS – R_tMAX = 1,67 Ω`, checks.some((t) => t.includes('=1,67')));
+    ok(`${tag}: ÚS – jen podmínka R_E,max se 150 V`, checks.length === 1 && /U\s*vTp\s*=\s*150 V/.test(checks[0]), checks.map((t) => t.slice(0, 90)).join(' | '));
+    ok(`${tag}: ÚS – R_E,max = 5·150/30 = 25 Ω`, checks.some((t) => t.includes('=25,00')));
     // přepnutí ÚS → DTS: Posouzení se zase nabízí
     await page.click('#quest li[data-q="stavba"]');
     await page.click('.ts-card[data-ts="dts_1sloup"]');

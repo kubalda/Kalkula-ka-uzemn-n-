@@ -165,22 +165,20 @@ test('R_tMAX = 2·U_vTp/I_RES – tab. 5.1 PNE 33 3301-1 ed.2', () => {
   near(C.assess({ R: 1, building: 'dts_stozar', system: 'KK', strict: true }).checks[0].max, 3.75, 'čl. 5.1.1', 1e-9);
 });
 
-test('Posouzení ÚS – U_vTp vždy 25 V, R_E,max = k·U/I + R_tMAX', () => {
-  // zadaných 75 V se u ÚS ignoruje → 25 V
-  const a = C.assess({ R: 4, building: 'us_1sloup', system: 'KK', UvTp: 75, IE: 30 });
-  const us = a.checks.find((c) => c.key === 'us');
-  assert.strictEqual(us.UvTp, 25);
-  near(us.max, 5 * 25 / 30, 'R_E,max (k=5, 25 V)', 1e-9); assert.ok(us.ok); // 4 ≤ 4,17
-  const rt = a.checks.find((c) => c.key === 'rtmax');
-  assert.strictEqual(rt.UvTp, 25);
-  near(rt.max, 2 * 25 / 30, 'R_tMAX 2·25/30', 1e-9); assert.ok(!rt.ok); // 4 > 1,67
-  const b = C.assess({ R: 11, building: 'us_1sloup', system: 'KKK', UvTp: 150, IE: 60 });
-  near(b.checks.find((c) => c.key === 'us').max, 7.5 * 25 / 60, 'R_E,max (k=7,5, 25 V)', 1e-9);
-  near(b.checks.find((c) => c.key === 'rtmax').max, 2 * 25 / 60, 'R_tMAX 2·25/60', 1e-9);
-  // bez zadání U_vTp také 25 V
-  assert.strictEqual(C.assess({ R: 1, building: 'us_stozar', system: 'KK' }).checks[0].UvTp, 25);
-  // DTS zůstává 75 / 150 V
-  assert.strictEqual(C.assess({ R: 1, building: 'dts_1sloup', system: 'KK', UvTp: 150 }).checks[0].UvTp, 150);
+test('Posouzení ÚS – U_vTp vždy 150 V, jen R_E,max = k·U/I_E (bez R_tMAX)', () => {
+  // zadaných 75 V se u ÚS ignoruje → 150 V (PNE 33 0000-1 tab. 4 bod 2 b)
+  const a = C.assess({ R: 9.62, building: 'us_1sloup', system: 'KK', UvTp: 75, IE: 30 });
+  assert.strictEqual(a.checks.length, 1, 'u ÚS jen jedna podmínka');
+  const us = a.checks[0];
+  assert.strictEqual(us.key, 'us'); assert.strictEqual(us.UvTp, 150);
+  near(us.max, 25, 'R_E,max = 5·150/30 = 25 Ω', 1e-9); assert.ok(us.ok && a.ok); // 9,62 ≤ 25 (příklad uživatele)
+  assert.match(us.uvtpClause, /tab\. č\. 4 bod 2 b\)/); assert.match(us.uvtpClause, /3\.2\.6\.2\.3/);
+  near(C.assess({ R: 30, building: 'us_1sloup', system: 'KKK' }).checks[0].max, 37.5, 'k = 7,5 → 37,5 Ω', 1e-9);
+  assert.ok(!C.assess({ R: 26, building: 'us_stozar', system: 'KK' }).ok, '26 Ω > 25 Ω');
+  near(C.assess({ R: 1, building: 'us_1sloup', system: 'KK', IE: 60 }).checks[0].max, 12.5, '5·150/60', 1e-9);
+  // DTS beze změny: R_tMAX 75 / 150 V
+  const d = C.assess({ R: 1, building: 'dts_1sloup', system: 'KK', UvTp: 150 });
+  assert.strictEqual(d.checks[0].key, 'rtmax'); assert.strictEqual(d.checks[0].UvTp, 150);
 });
 
 test('Výkopy – sloup 3 kruhy a kiosk s 2 pásky', () => {
@@ -221,7 +219,8 @@ test('Přísnější podmínka 1,5·U_vTp se zapíná sama (stožár + ρ < 50 �
   near(run('dts_stozar', 40).max, 3.75, 'stožár, ρ 40 → 1,5·75/30', 1e-9);
   near(run('dts_stozar', 50).max, 5, 'stožár, ρ 50 → běžná 2·75/30', 1e-9);
   near(run('dts_1sloup', 40).max, 5, 'jednosloup, ρ 40 → běžná', 1e-9);
-  near(run('us_stozar', 30).max, 1.5 * 25 / 30, 'ÚS stožár, ρ 30 → přísnější 1,5·25/30', 1e-9);
+  // ÚS: R_tMAX se nepočítá, rozhoduje R_E,max = k·150/30 (přísnější 1,5·U_vTp se ÚS netýká)
+  near(run('us_stozar', 30).max, 25, 'ÚS stožár → R_E,max 25 Ω', 1e-9);
 });
 
 test('Atypický tvar: náhradní průměr z plochy (3-7), η_OO 0,69', () => {

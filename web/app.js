@@ -434,11 +434,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (c.key === 'rtmax') {
                 html += `<li>${c.ok ? '✅' : '❌'} ${texInline(`R_{tMAX} = ${T(c.factor, c.factor % 1 ? 1 : 0)} \\cdot \\frac{U_{vTp}}{I_{RES}} = ${T(c.factor, c.factor % 1 ? 1 : 0)} \\cdot \\frac{${c.UvTp}}{${T(c.IE, c.IE % 1 ? 1 : 0)}} = ${T(c.max)}\\,\\Omega`)}
                     → R = <strong>${F(c.R)} Ω</strong> ${c.ok ? '≤' : '>'} ${F(c.max)} Ω → <strong>${c.ok ? 'VYHOVUJE' : 'NEVYHOVUJE'}</strong>
-                    <div class="ref">${esc(c.clause)}. U<sub>vTp</sub> = ${c.UvTp} V (${c.UvTp === CFG.U_VTP_US ? 'úsekový spínač – pevně dle normy' : c.UvTp === 75 ? 'oblast A – DTS se společným uzemněním vn a nn' : 'oblast B'}), I<sub>RES</sub> = ${F(c.IE, 0)} A${c.IE > CFG.IE_MIN ? ' (skutečný proud vyšší než 30 A)' : ' (TST 0017 kap. 3.2.6.2)'}.</div></li>`;
+                    <div class="ref">${esc(c.clause)}. U<sub>vTp</sub> = ${c.UvTp} V (${c.UvTp === 75 ? 'oblast A – DTS se společným uzemněním vn a nn' : 'oblast B'}), I<sub>RES</sub> = ${F(c.IE, 0)} A${c.IE > CFG.IE_MIN ? ' (skutečný proud vyšší než 30 A)' : ' (TST 0017 kap. 3.2.6.2)'}.</div></li>`;
             } else {
                 html += `<li>${c.ok ? '✅' : '❌'} ${texInline(`R_{E,max} = k \\cdot \\frac{U_{vTp}}{I_E} = ${T(c.k, c.k % 1 ? 1 : 0)} \\cdot \\frac{${c.UvTp}}{${T(c.IE, c.IE % 1 ? 1 : 0)}} = ${T(c.max)}\\,\\Omega`)}
                     → R = <strong>${F(c.R)} Ω</strong> ${c.ok ? '≤' : '>'} ${F(c.max)} Ω → <strong>${c.ok ? 'VYHOVUJE' : 'NEVYHOVUJE'}</strong>
-                    <div class="ref">PNE 33 0000-1 ed.7 čl. 3.4.3.1.2 c); ČEZd TST 0017r00 kap. 3.2.6.2. k = ${F(c.k, 1)} (${c.k === 7.5 ? 'tři' : 'dva'} ekvipotenciální kruhy), I<sub>E</sub> = ${F(c.IE, 0)} A${c.IE > CFG.IE_MIN ? ' (skutečný proud vyšší než 30 A)' : ''}.</div></li>`;
+                    <div class="ref">PNE 33 0000-1 ed.7 čl. 3.4.3.1.2 c); ČEZd TST 0017r00 kap. 3.2.6.2. k = ${F(c.k, 1)} (${c.k === 7.5 ? 'tři' : 'dva'} ekvipotenciální kruhy), U<sub>vTp</sub> = ${c.UvTp} V (${esc(c.uvtpClause || '')}), I<sub>E</sub> = ${F(c.IE, 0)} A${c.IE > CFG.IE_MIN ? ' (skutečný proud vyšší než 30 A)' : ''}.</div></li>`;
             }
         });
         return html + '</ul>';
@@ -773,7 +773,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let current = 'title';
     let reached = -1; // nejvzdálenější krok, na který se uživatel už dostal (do něj se dá klikem vrátit)
     const isUS = () => !!C.BUILDINGS[tsTyp.value].us;
-    // u ÚS se na dotykové napětí neptáme – platí pevně 25 V
+    // u ÚS se na dotykové napětí neptáme – platí pevně CFG.U_VTP_US (150 V, PNE 33 0000-1 tab. 4 bod 2 b)
     const skipped = (name) => name === 'posouzeni' && isUS();
     function markQuest(name) {
         const at = QUEST.indexOf(name);
@@ -789,7 +789,7 @@ document.addEventListener('DOMContentLoaded', () => {
             li.tabIndex = canGo ? 0 : -1;
             li.setAttribute('role', 'button');
             li.setAttribute('aria-disabled', canGo ? 'false' : 'true');
-            li.title = skip ? 'Úsekový spínač: dotykové napětí pevně 25 V' : canGo ? 'Přejít na krok' : '';
+            li.title = skip ? `Úsekový spínač: U_vTp pevně ${CFG.U_VTP_US} V (PNE 33 0000-1 tab. č. 4 bod 2 b)` : canGo ? 'Přejít na krok' : '';
             if (i === at) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
         });
     }
@@ -910,7 +910,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ─── INTERAKTIVNÍ MODEL (model-editor.js) ─────────────────────
     function modelState() {
         const d = state.dims, b = C.BUILDINGS[tsTyp.value];
-        const rt = lastResult && lastResult.r.assessment.checks.find((c) => c.key === 'rtmax');
+        const rt = lastResult && (lastResult.r.assessment.checks.find((c) => c.key === 'rtmax') || lastResult.r.assessment.checks.find((c) => c.key === 'us'));
         return {
             shape: b.shape, tower: !!b.tower, system: selectedImage ? selectedImage.system : 'KK',
             Dbase: num(d.Dbase) > 0 ? num(d.Dbase) : 0.5, a0: num(d.a0) > 0 ? num(d.a0) : 3.5, b0: num(d.b0) > 0 ? num(d.b0) : 3,
