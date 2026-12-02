@@ -506,3 +506,18 @@ body { background: var(--sky); color: var(--ink); min-height: 100vh; }
 .a4 .calc-section h4 { font-size: 9.8pt; margin-bottom: 1.4mm; }
 .a4 .legend-note, .a4 .calc-section > p { font-size: 8pt; }
 .blk { margin-bottom: 3.8mm; }
+
+/* Záložky postupu: na navštívené kroky se dá kliknout */
+.quest li.clickable { cursor: pointer; }
+.quest li.clickable:hover, .quest li.clickable:focus-visible { filter: brightness(1.15); transform: translateY(-2px); box-shadow: 0 3px 0 var(--wood-dd); outline: none; }
+.quest li.clickable:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+/* ÚS: krok Posouzení se přeskakuje (dotykové napětí pevně 25 V) */
+.quest li.skipped { opacity: 0.55; position: relative; }
+.quest li.skipped::after { content: '25 V'; position: absolute; top: 2px; right: 3px; font-size: 0.6rem; font-weight: 800; line-height: 1;
+    padding: 1px 3px; border-radius: 2px; background: var(--gold); color: var(--wood-dd); }
+@media (prefers-reduced-motion: reduce) { .quest li.clickable:hover, .quest li.clickable:focus-visible { transform: none; } }
+/* lišta záložek nad protokolem */
+.proto-head { margin: -0.5rem 0 1rem; }
+.proto-head:empty { display: none; }
+.proto-head .game-top { margin: 0; }
+.proto-head:not(:empty) ~ .proto-actions .pm-link { display: none; }
