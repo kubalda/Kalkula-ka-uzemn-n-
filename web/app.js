@@ -961,8 +961,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const cap = window.Capacitor;
     const isAndroidApp = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
     const isDesktopApp = !!window.uzemneniApp;
-    // Webová verze (GitHub Pages) nemá kam vést odkaz na Projekt Manager
-    if (/github\.io$/.test(location.hostname)) document.querySelectorAll('.pm-link').forEach((el) => el.remove());
+    // Webová verze (GitHub Pages): odkazy na Projekt Manager (claude.ai) a Vnější vlivy (GitHub Pages)
+    if (/github\.io$/.test(location.hostname)) {
+        const PM_URL = 'https://claude.ai/artifact/WZkuAWj8gAiESQxnLoTKdz';
+        const VV_URL = 'https://kubalda.github.io/Projektov-pl-nova-/vnejsi-vlivy/';
+        document.querySelectorAll('.pm-link').forEach((a) => {
+            a.href = PM_URL; a.target = '_blank'; a.rel = 'noopener';
+            const v = a.cloneNode(false);
+            v.href = VV_URL; v.textContent = '⚡ Vnější vlivy';
+            if (a.classList.contains('title-pm')) { a.after(v); return; }
+            const g = document.createElement('span');
+            g.style.cssText = 'display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center';
+            a.replaceWith(g); g.append(a, v);
+        });
+    }
     if (isAndroidApp || isDesktopApp) {
         document.documentElement.classList.add('is-app');
         document.querySelectorAll('.pm-link').forEach((a) => a.remove());
