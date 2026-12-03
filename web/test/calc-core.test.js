@@ -184,8 +184,9 @@ test('Posouzení ÚS – U_vTp vždy 150 V, jen R_E,max = k·U/I_E (bez R_tMAX)'
 test('Výkopy – sloup 3 kruhy a kiosk s 2 pásky', () => {
   const g = pole('KKK').geometry;
   const t = C.trenches(g, 'KKK');
-  // π·(2,5+6,5+10,5) + 4·(1 + 2 + 2) = 61,26 + 20 = 81,26 m
-  near(t.total.L, Math.PI * 19.5 + 20, 'délka výkopů sloup', 1e-9);
+  // π·(2,5+6,5+10,5) + 2·1 (přívod vlevo/vpravo) + 4·(2 + 2) = 61,26 + 18 = 79,26 m
+  near(t.total.L, Math.PI * 19.5 + 18, 'délka výkopů sloup', 1e-9);
+  assert.match(t.segments[3].label, /2× vlevo a vpravo/);
   const s1 = t.segments[0]; // 1. kruh, z = 0,6 → mimo výkop 0,6+0,35+0,60 = 1,55 m
   near(s1.wOutside, 1.55, 'šířka mimo výkop', 1e-9);
   near(s1.area, s1.L * (0.35 + 1.55), 'plocha vegetace', 1e-9);

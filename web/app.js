@@ -484,7 +484,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <table class="nice-table"><thead><tr><th>Popis výkopu</th><th>Délka</th><th>Průřez (Š×H)</th></tr></thead><tbody>`;
         rows.forEach((r) => { vykopy += `<tr><td class="l">${esc(r.name)}</td><td>${F(r.L)} m</td><td>${prurez(r.z)}</td></tr>`; });
         vykopy += `</tbody><tfoot><tr><td class="l">Celkem</td><td>${F(t.total.L)} m</td><td></td></tr></tfoot></table>
-            <p class="card-note">Průřezy: ${zs.map((z, i) => `z = ${F(z)} m → ${prurez(z)}`).join(' │ ')} │ pásek FeZn 30×4 mm${t.nRods ? ` │ tyče SR02 ${t.nRods} ks ze dna vnějšího výkopu` : ''}. Hloubky dle ČEZd TST 0017 kap. 3.2.6.2 a PNE 33 0000-1 čl. 3.4.3.1.2. Propojení na ${CFG.TRENCH.N_CONNECT} místech.</p></div>`;
+            <p class="card-note">Průřezy: ${zs.map((z, i) => `z = ${F(z)} m → ${prurez(z)}`).join(' │ ')} │ pásek FeZn 30×4 mm${t.nRods ? ` │ tyče SR02 ${t.nRods} ks ze dna vnějšího výkopu` : ''}. Hloubky dle ČEZd TST 0017 kap. 3.2.6.2 a PNE 33 0000-1 čl. 3.4.3.1.2. Propojení na ${CFG.TRENCH.N_CONNECT} místech${t.segments.some((s) => /vlevo a vpravo/.test(s.label)) ? ' (vlevo a vpravo od paty přes všechny kruhy, nahoře a dole jen mezi kruhy)' : ''}.</p></div>`;
         let above = 0, outside = 0;
         let veg = `<div class="card-p"><div class="card-title"><canvas data-icon="ring" aria-hidden="true"></canvas>Obnova vegetační plochy (zeleň)</div>
             <table class="nice-table"><thead><tr><th>Oblast</th><th>Plocha</th><th>Výpočet</th></tr></thead><tbody>`;
@@ -547,9 +547,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const Ln = (xa, ya, xb, yb, cls) => E.push(`<line class="${cls}" x1="${xa.toFixed(3)}" y1="${ya.toFixed(3)}" x2="${xb.toFixed(3)}" y2="${yb.toFixed(3)}"/>`);
         // osy
         Ln(ob[0] - fs * 1.2, 0, Math.max(ob[2], x1) + fs * 0.6, 0, 'axis'); Ln(0, ob[1] - fs * 1.2, 0, ob[3] + fs * 1.2, 'axis');
-        // propojení na 4 místech
+        // propojení na 4 místech – u kruhů: vlevo a vpravo celé (přes patu), nahoře a dole jen mezi kruhy
         [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
-            const from = pole ? g.Dbase / 2 : (dx ? a0 / 2 : b0 / 2);
+            const from = pole ? (dx ? 0 : hit(rings[0], dx, dy)) : (dx ? a0 / 2 : b0 / 2);
             const to = hit(rings[rings.length - 1], dx, dy);
             Ln(dx * from, dy * from, dx * to, dy * to, 'conn');
         });
@@ -646,8 +646,8 @@ document.addEventListener('DOMContentLoaded', () => {
             <style>
                 .ze{fill:none;stroke:#111;stroke-width:${(sw * 2.2).toFixed(4)};stroke-dasharray:${(fs * 0.55).toFixed(3)} ${(fs * 0.35).toFixed(3)}}
                 .strip{stroke-dasharray:${(fs * 0.55).toFixed(3)} ${(fs * 0.35).toFixed(3)}}
-                .conn{stroke:#555;stroke-width:${(sw * 1.2).toFixed(4)}}
-                .axis{stroke:#bbb;stroke-width:${sw.toFixed(4)};stroke-dasharray:${(fs * 0.5).toFixed(3)} ${(fs * 0.3).toFixed(3)}}
+                .conn{stroke:#111;stroke-width:${(sw * 2.2).toFixed(4)};stroke-dasharray:${(fs * 0.55).toFixed(3)} ${(fs * 0.35).toFixed(3)}}
+                .axis{stroke:#c8c8c8;stroke-width:${(sw * 0.6).toFixed(4)};stroke-dasharray:${(fs * 1.2).toFixed(3)} ${(fs * 0.25).toFixed(3)} ${(fs * 0.15).toFixed(3)} ${(fs * 0.25).toFixed(3)}}
                 .dts{fill:#f4f4f4;stroke:#111;stroke-width:${(sw * 2).toFixed(4)}}
                 .dtsc{fill:none;stroke:#111;stroke-width:${(sw * 1.5).toFixed(4)}}
                 .pole{fill:#9aa0a6;stroke:#111;stroke-width:${(sw * 0.8).toFixed(4)}}

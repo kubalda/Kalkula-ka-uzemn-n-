@@ -274,9 +274,11 @@
       if (g.custom) {
         g.custom.forEach((pts) => strip(pts.flatMap((p, i) => sampleSeg(p, pts[(i + 1) % pts.length]))));
         const outer = g.custom[g.custom.length - 1];
-        const inner = g.shape === 'pole' ? g.r0 : null;
+        const isPole = g.shape === 'pole';
         [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([dx, dy]) => {
-          const start = inner != null ? [dx * inner, dy * inner] : [dx * g.a0 / 2, dy * g.b0 / 2];
+          // sloup: vlevo/vpravo celé od paty, nahoře/dole jen od 1. obvodu
+          const r1 = isPole && dy ? rayDir(g.custom[0], dx, dy) : 0;
+          const start = isPole ? [dx * r1, dy * r1] : [dx * g.a0 / 2, dy * g.b0 / 2];
           const far = rayDir(outer, dx, dy);
           strip(sampleSeg(start, [dx * far, dy * far]));
         });
@@ -284,7 +286,9 @@
         if (g.strips > 1) strip(sampleSeg([g.stripStartNeg, 0], [g.stripStartNeg - g.Lv, 0]));
       } else if (g.shape === 'pole') {
         g.rings.forEach((r) => strip(sampleCircle(r)));
-        [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([dx, dy]) => strip(sampleSeg([dx * g.r0, dy * g.r0], [dx * g.rOut, dy * g.rOut])));
+        // vlevo/vpravo celé od paty, nahoře/dole jen mezi kruhy
+        const rIn = g.rings[0];
+        [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([dx, dy]) => { const a = dx ? 0 : rIn; strip(sampleSeg([dx * a, dy * a], [dx * g.rOut, dy * g.rOut])); });
         if (g.strips) strip(sampleSeg([g.stripStart, 0], [g.stripStart + g.Lv, 0]));
       } else {
         g.o.forEach(([a, b]) => strip(sampleRect(a, b)));

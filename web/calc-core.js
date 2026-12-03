@@ -559,7 +559,9 @@
   // 4 místech dle TST 0017 kap. 3.2.6.2 (obr. č. 6). Tyče se zarážejí ze dna výkopu
   // vnějšího obvodu – samostatný výkop nemají. Křížení výkopů se neodečítá.
   // KIOSK_OFFSET1: 1. obvod je 1 m od půdorysu (TST 0017 kap. 3.3.6.2, PNE 33 0000-4 kap. 7.1).
-  CONFIG.TRENCH = { WIDTH: 0.35, EXTRA: 0.60, N_CONNECT: 4, KIOSK_OFFSET1: 1.0 };
+  // Kruhy u sloupu: vlevo a vpravo je propojení celé (pata → vnější kruh), nahoře a dole
+  // jen mezi kruhy → přívod od paty k 1. kruhu jen 2×, propojení kruhů 4×.
+  CONFIG.TRENCH = { WIDTH: 0.35, EXTRA: 0.60, N_CONNECT: 4, N_CONNECT_POLE_INNER: 2, KIOSK_OFFSET1: 1.0 };
 
   function trenches(geo, systemKey) {
     var T = CONFIG.TRENCH, Z = CONFIG.Z, seg = [];
@@ -569,13 +571,14 @@
       geo.custom.forEach(function (pts, i) { add((i + 1) + '. obvod – atypický (' + pts.length + ' bodů)', polyPerimeter(pts), Z[i]); });
       var rr = geo.custom.map(function (pts) { return Math.sqrt(polyArea(pts) / PI); });
       var inner = pole ? geo.Dbase / 2 : Math.sqrt(((geo.a1 - 2) * (geo.b1 - 2)) / PI);
-      add('Přívod → 1. obvod (' + T.N_CONNECT + '×, odhad)', T.N_CONNECT * Math.max(rr[0] - inner, 0.5), Z[0]);
+      var nIn = pole ? T.N_CONNECT_POLE_INNER : T.N_CONNECT;
+      add('Přívod → 1. obvod (' + nIn + '×' + (pole ? ' vlevo a vpravo' : '') + ', odhad)', nIn * Math.max(rr[0] - inner, 0.5), Z[0]);
       for (var ci = 1; ci < rr.length; ci++) add('Propojení ' + ci + '.–' + (ci + 1) + '. obvod (' + T.N_CONNECT + '×, odhad)', T.N_CONNECT * Math.max(rr[ci] - rr[ci - 1], 0.5), Z[ci]);
     } else if (pole) {
       add('1. kruh D = ' + fmt(geo.D1) + ' m', PI * geo.D1, Z[0]);
       add('2. kruh D = ' + fmt(geo.D2) + ' m', PI * geo.D2, Z[1]);
       if (systemKey === 'KKK') add('3. kruh D = ' + fmt(geo.D3) + ' m', PI * geo.D3, Z[2]);
-      add('Přívod pata → 1. kruh (' + T.N_CONNECT + '×)', T.N_CONNECT * (geo.D1 - geo.Dbase) / 2, Z[0]);
+      add('Přívod pata → 1. kruh (' + T.N_CONNECT_POLE_INNER + '× vlevo a vpravo)', T.N_CONNECT_POLE_INNER * (geo.D1 - geo.Dbase) / 2, Z[0]);
       add('Propojení 1.–2. kruh (' + T.N_CONNECT + '×)', T.N_CONNECT * (geo.D2 - geo.D1) / 2, Z[1]);
       if (systemKey === 'KKK') add('Propojení 2.–3. kruh (' + T.N_CONNECT + '×)', T.N_CONNECT * (geo.D3 - geo.D2) / 2, Z[2]);
     } else {
