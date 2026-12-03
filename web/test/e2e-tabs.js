@@ -51,7 +51,7 @@ async function walk(page, ts, { stopAtModel = true } = {}) {
     await page.click('#quest li[data-q="posouzeni"]');
     await page.click('#next-btn');
     await page.waitForSelector('#scr-model:not(.hidden)');
-    await page.fill('#dim-Dbase', '0.5');
+    if (await page.locator('#dim-pole').count()) await page.selectOption('#dim-pole', '12/10'); else await page.fill('#dim-Dbase', '0.5');
     await page.click('#calc-btn');
     await page.waitForSelector('#protocol-wrapper:not(.hidden)');
     await page.click('#quest li[data-q="stavba"]');

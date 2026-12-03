@@ -247,3 +247,19 @@ test('Atypický tvar: náhradní průměr z plochy (3-7), η_OO 0,69', () => {
   const t = C.trenches(r.geometry, 'KK');
   near(t.segments[1].L, 26, 'obvod L-tvaru 26 m', 1e-9);
 });
+
+test('Sloupy KL A0201.201A str. 9 – 21 typů, hodnoty obou výrobců', () => {
+  assert.strictEqual(C.CONFIG.POLES.length, 21);
+  assert.strictEqual(C.CONFIG.POLE_BASE_D, 0.5);
+  const p = C.poleInfo('12/10', 0);
+  assert.deepStrictEqual([p.l, p.F, p.h, p.d1, p.d2, p.m], [12.0, 10, 2.0, 222, 363, 1872]);
+  const e = C.poleInfo('12/10', 1);
+  assert.deepStrictEqual([e.l, e.h, e.d2, e.m], [12.1, 2.0, 392, 1820]);
+  const q = C.poleInfo('9/12', 1); // ELV: h 2,0 (Majdalena 1,8)
+  assert.strictEqual(q.h, 2.0); assert.strictEqual(C.poleInfo('9/12', 0).h, 1.8);
+  assert.strictEqual(C.poleInfo('10,5/25', 1).d2, 408);
+  assert.strictEqual(C.poleInfo('13,5/10', 0).d2, 378);
+  assert.strictEqual(C.poleInfo('neexistuje', 0), null);
+  // výpočet DTS jednosloupové s patou 0,5 m se nemění (Rkk 17,64 Ω)
+  near(C.computeEarthing({ rho: 236.8, building: 'dts_1sloup', system: 'KK', Dbase: C.CONFIG.POLE_BASE_D }).R, 17.64, 'Rkk');
+});

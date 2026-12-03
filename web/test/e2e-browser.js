@@ -11,16 +11,16 @@ fs.mkdirSync(OUT, { recursive: true });
 const URL = 'file://' + path.join(__dirname, '..', 'index.html');
 
 const CASES = [
-  { name: 'sloup-KK', ts: 'dts_1sloup', idx: 0, dims: { Dbase: 0.5 }, expect: 17.64 },
-  { name: 'sloup-KKP', ts: 'dts_1sloup', idx: 1, dims: { Dbase: 0.5, Lp: 12.5 }, expect: 12.98 },
+  { name: 'sloup-KK', ts: 'dts_1sloup', idx: 0, dims: { pole: '12/10' }, expect: 17.64, checkNoPole: true },
+  { name: 'sloup-KKP', ts: 'dts_1sloup', idx: 1, dims: { pole: '10,5/25', poleMaker: '1', Lp: 12.5 }, expect: 12.98 },
   { name: 'sloup-KKT', ts: 'dts_stozar', idx: 2, dims: { Dbase: 0.5, nRods: '8', etaTn: 0.72 }, expect: 15.16 },
-  { name: 'sloup-KKK', ts: 'dts_1sloup', idx: 3, dims: { Dbase: 0.5 }, expect: 11.04 },
+  { name: 'sloup-KKK', ts: 'dts_1sloup', idx: 3, dims: { pole: '12/10' }, expect: 11.04 },
   { name: 'kiosk-KK', ts: 'dts_kiosk', idx: 0, dims: { a0: 3.5, b0: 3 }, expect: 13.58 },
   { name: 'kiosk-KKP2', ts: 'dts_kiosk', idx: 1, dims: { a0: 3.5, b0: 3, Lp: 12.5, nStrips: '2' }, expect: 9.23 },
   { name: 'kiosk-KKT10', ts: 'dts_kiosk', idx: 2, dims: { a0: 3.5, b0: 3, nRods: '10', etaTn: 0.70 }, expect: 12.00 },
   { name: 'kiosk-KKT10-grafP1', ts: 'dts_kiosk', idx: 2, dims: { a0: 3.5, b0: 3, nRods: '10' } },
   { name: 'US-KK-150V', ts: 'us_1sloup', idx: 0, dims: { Dbase: 0.5 }, us: true, expect: 17.64, limitExpected: '=25,00' },
-  { name: 'sloup-KK-atyp-vysek', ts: 'dts_1sloup', idx: 0, dims: { Dbase: 0.5 }, atyp: true, expectAbove: 17.64 },
+  { name: 'sloup-KK-atyp-vysek', ts: 'dts_1sloup', idx: 0, dims: { pole: '9/10' }, atyp: true, expectAbove: 17.64 },
   { name: 'stozar-rho40-prisnejsi', ts: 'dts_stozar', idx: 0, dims: { Dbase: 0.5 }, rho: 40, strictExpected: true }
 ];
 
@@ -61,6 +61,15 @@ const CASES = [
     // ÚS: na dotykové napětí se neptá (pevně 25 V) → rovnou model
     if (!c.us) await page.click('#next-btn');
     await page.waitForSelector('#scr-model:not(.hidden)');
+    if (c.ts === 'dts_1sloup') {
+      const hs0 = await page.evaluate(() => document.getElementById('model-canvas')._editor.handles());
+      if (await page.locator('#dim-Dbase').count() || hs0.some((h) => h.id === 'Dbase')) { console.log('DETAIL pata není zamknutá'); fail++; }
+    }
+    if (c.checkNoPole) {
+      await page.click('#calc-btn'); await page.waitForTimeout(200);
+      const blocked = await page.evaluate(() => document.getElementById('protocol-wrapper').classList.contains('hidden') && /Vyber sloup/.test(document.getElementById('live-msgs').textContent));
+      if (!blocked) { console.log('DETAIL protokol šel vygenerovat bez sloupu'); fail++; }
+    }
     for (const [k, v] of Object.entries(c.dims)) {
       const el = page.locator('#dim-' + k);
       if (await el.evaluate((e) => e.tagName) === 'SELECT') await el.selectOption(String(v));
@@ -73,7 +82,7 @@ const CASES = [
       const box = await page.locator('#model-canvas').boundingBox();
       const hs = await page.evaluate(() => document.getElementById('model-canvas')._editor.handles());
       const v = hs.filter((h) => h.id.startsWith('v:1:')).sort((a, b) => a.y - b.y)[0];
-      const base = hs.find((h) => h.id === 'Dbase');
+      const base = await page.evaluate(() => document.getElementById('model-canvas')._editor.origin());
       await page.mouse.move(box.x + v.x, box.y + v.y); await page.mouse.down();
       await page.mouse.move(box.x + v.x + (base.x - v.x) * 0.4, box.y + v.y + (base.y - v.y) * 0.4, { steps: 6 }); await page.mouse.up();
       await page.waitForTimeout(200);
@@ -99,6 +108,7 @@ const CASES = [
     }));
     if (c.expectAbove && !(R > c.expectAbove)) ok = false; // výsek → menší plocha → vyšší odpor
     if (c.atyp && !(await page.evaluate(() => /atypický tvar/.test(document.getElementById('proto-pages').textContent)))) ok = false;
+    if (c.ts === 'dts_1sloup' && !(await page.evaluate((t) => document.getElementById('proto-pages').textContent.includes('Sloup: ' + t), c.dims.pole))) ok = false;
     if (c.limitExpected && !info.checks.some((t) => t.includes(c.limitExpected))) ok = false; // ÚS: R_E,max = 5·150/30 = 25 Ω
     if (c.strictExpected && !info.checks.some((t) => /1,5⋅UvTp/.test(t) && /3,75/.test(t))) ok = false;
     if (info.overflow || info.pages < 1) ok = false; // nic nesmí přetékat přes stránku

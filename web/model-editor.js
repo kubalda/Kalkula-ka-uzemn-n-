@@ -4,7 +4,7 @@
  * vzdálenosti podle normy (TST 0017: 1 / 3 / 5 m od neživých částí, kiosk 1 a 2 m od půdorysu).
  *
  * ModelEditor.create(canvas, {
- *   get():  { shape:'pole'|'kiosk', tower:bool, system, Dbase, a0, b0, Lp, nStrips, nRods, result:{R, ok, max}|null },
+ *   get():  { shape:'pole'|'kiosk', tower:bool, system, Dbase, lockBase, pole:{typ,d2,h}|null, a0, b0, Lp, nStrips, nRods, result:{R, ok, max}|null },
  *   set(patch, final),   // např. { Dbase: 0.55 } – final=true po puštění myši
  *   pick(field)          // klik na kótu → zaměřit přesné pole (Dbase | a0 | b0 | Lp)
  * }) → { render(), refit(), handles() }
@@ -321,6 +321,12 @@
         ctx.fillStyle = COL.door; ctx.fillRect(Math.floor((x0 + w - P) / P) * P, Math.floor((y0 + h * 0.4) / P) * P, P, Math.max(P * 2, Math.round(h * 0.2 / P) * P));
       }
 
+      // zvolený sloup (DTS jednosloupová): skutečná pata d₂ uvnitř paty 0,5 m
+      if (g.shape === 'pole' && m.pole) {
+        ctx.beginPath(); ctx.arc(sx(0), sy(0), Math.max(m.pole.d2 / 2000 * view.k, 2), 0, 2 * Math.PI);
+        ctx.fillStyle = '#6b7178'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#1b1f24'; ctx.stroke();
+        pill(sx(0) + 70, sy(0) - Math.max(g.r0 * view.k, 6) - 14, `sloup ${m.pole.typ} · d₂ ${fmt(m.pole.d2 / 1000, 3)} m · h ${fmt(m.pole.h, 1)} m`);
+      }
       // tyče
       rodPositions(g).forEach(([x, y]) => {
         const X = Math.floor(sx(x) / P) * P, Y = Math.floor(sy(y) / P) * P;
@@ -339,7 +345,7 @@
           dim(nb[1], nb[0], `${fmt(nb[2])} m`);
           legend.push(`${i + 1}. obvod: S ${fmt(S)} m² · D ekv ${fmt(D)} m · min. ${fmt(nb[2])} m od ${g.shape === 'pole' ? 'paty' : 'půdorysu'} · z ${['0,6', '0,8', '1,0'][i]}`);
         });
-        if (g.shape === 'pole') pill(sx(0), sy(0) + Math.max(g.r0 * view.k, 6) + 14, `pata Ø ${fmt(m.Dbase)} m`, { field: 'Dbase' });
+        if (g.shape === 'pole') pill(sx(0), sy(0) + Math.max(g.r0 * view.k, 6) + 14, `pata Ø ${fmt(m.Dbase)} m`, m.lockBase ? {} : { field: 'Dbase' });
         else pill(sx(0), sy(0), `půdorys ${fmt(g.a0)} × ${fmt(g.b0)} m`, { field: 'a0' });
       } else if (g.shape === 'pole') {
         g.rings.forEach((r, i) => {
@@ -348,7 +354,7 @@
           dim([g.r0, y], [r, y], `${i + 1}. kruh ${fmt(r - g.r0)} m od paty`);
         });
         g.rings.forEach((r, i) => pill(sx(-r * 0.7071) - 30, sy(r * 0.7071) - 12, `D${'₁₂₃'[i]} ${fmt(2 * r)} m · z ${['0,6', '0,8', '1,0'][i]}`));
-        pill(sx(0) - 52, sy(0) + Math.max(g.r0 * view.k, 6) + 12, `pata Ø ${fmt(m.Dbase)} m`, { field: 'Dbase' });
+        pill(sx(0) - 52, sy(0) + Math.max(g.r0 * view.k, 6) + 12, `pata Ø ${fmt(m.Dbase)} m${m.lockBase ? ' (pevně)' : ''}`, m.lockBase ? {} : { field: 'Dbase' });
       } else {
         const [a1, b1] = g.o[0], [a2, b2] = g.o[1];
         const y1 = -b2 / 2 - 0.8, y2 = -b2 / 2 - 1.6;
@@ -380,7 +386,7 @@
       legend.forEach((t, i) => pill(cssW - 10 - 170, cssH - 18 - (legend.length - 1 - i) * 24, t, { size: 11 }));
       // úchyty
       const H = [];
-      if (g.shape === 'pole') H.push({ id: 'Dbase', x: g.r0 * 0.7071, y: -g.r0 * 0.7071, tip: 'Velikost paty' });
+      if (g.shape === 'pole' && !m.lockBase) H.push({ id: 'Dbase', x: g.r0 * 0.7071, y: -g.r0 * 0.7071, tip: 'Velikost paty' });
       else H.push({ id: 'corner', x: g.a0 / 2, y: -g.b0 / 2, tip: 'Rozměr půdorysu' });
       if (g.strips) H.push({ id: 'Lp', x: g.stripStart + g.Lv, y: 0, tip: 'Délka pásku' });
       if (g.custom) {
@@ -508,13 +514,13 @@
       e.preventDefault();
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         if (m.system === 'KKP') api.set({ Lp: clamp(snap(m.Lp + k * (e.shiftKey ? 1 : 0.1), 0.1), 1, 60) }, true);
-      } else if (m.shape === 'pole') api.set({ Dbase: clamp(snap(m.Dbase + k * st, 0.05), 0.2, 4) }, true);
+      } else if (m.shape === 'pole' && !m.lockBase) api.set({ Dbase: clamp(snap(m.Dbase + k * st, 0.05), 0.2, 4) }, true);
       else api.set({ a0: clamp(snap(m.a0 + k * st, 0.05), 1, 20), b0: clamp(snap(m.b0 + k * st, 0.05), 1, 20) }, true);
       refit();
     });
     if (root.ResizeObserver) new ResizeObserver(() => { if (canvas.offsetParent) refit(); }).observe(canvas.parentNode);
 
-    const ed = { render, refit, deleteSelected, hasSelection: () => !!selected, handles: () => handleList.map((h) => Object.assign({}, h)) };
+    const ed = { origin: () => ({ x: sx(0), y: sy(0) }), render, refit, deleteSelected, hasSelection: () => !!selected, handles: () => handleList.map((h) => Object.assign({}, h)) };
     canvas._editor = ed;
     return ed;
   }

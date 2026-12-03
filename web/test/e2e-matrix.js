@@ -30,6 +30,7 @@ const NEED = {
       await p.locator('#image-picker .picker-card').nth(idx).click(); await p.click('#scr-zemnic [data-next]');
       if (!ts.startsWith('us_')) await p.click('#next-btn'); // ÚS: Posouzení se přeskakuje (25 V)
       await p.waitForSelector('#scr-model:not(.hidden)');
+      if (ts === 'dts_1sloup') await p.selectOption('#dim-pole', '12/10');
       await p.click('#calc-btn'); await p.waitForSelector('#proto-pages .a4');
       await p.waitForTimeout(150);
       const info = await p.evaluate(() => ({
@@ -41,6 +42,7 @@ const NEED = {
       }));
       const all = info.text + ' ' + info.tex;
       const need = NEED.base.concat(shape === 'kiosk' ? NEED.kiosk : [], NEED[sys] || [], ts.startsWith('us_') ? NEED.us.concat([sys === 'KKK' ? 'k = 7,5 (tři' : 'k = 5,0 (dva']) : NEED.dts);
+      if (ts === 'dts_1sloup') need.push('Sloup: 12/10', 'sloup 12/10 · d₂ 0,363 m');
       // ÚS: R_tMAX se nepočítá
       if (ts.startsWith('us_') && all.includes('R_{tMAX}')) need.push('BEZ R_tMAX U ÚS');
       const missing = need.filter((s) => !all.includes(s));

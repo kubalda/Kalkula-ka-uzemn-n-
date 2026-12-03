@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ─── STAV ──────────────────────────────────────────────────────
     const $ = (id) => document.getElementById(id);
     const state = {
-        dims: { Dbase: '', a0: '', b0: '', a1: '', b1: '', a2: '', b2: '', Lp: '', nStrips: '1', nRods: '8', etaTn: '' },
+        dims: { pole: '', poleMaker: '0', Dbase: '', a0: '', b0: '', a1: '', b1: '', a2: '', b2: '', Lp: '', nStrips: '1', nRods: '8', etaTn: '' },
         system: null
     };
     let selectedImage = null;
@@ -121,12 +121,28 @@ document.addEventListener('DOMContentLoaded', () => {
             <select id="dim-${id}" data-dim="${id}">${values.map((x) => `<option value="${x}" ${String(x) === v ? 'selected' : ''}>${x}</option>`).join('')}</select></div>`;
     }
 
+    // ─── DTS jednosloupová: pata pevně 0,5 m, výběr sloupu z KL A0201.201A (informativně) ───
+    const fixedBase = () => tsTyp.value === 'dts_1sloup';
+    const chosenPole = () => (fixedBase() && state.dims.pole ? C.poleInfo(state.dims.pole, state.dims.poleMaker === '1' ? 1 : 0) : null);
+    const mmToCz = (mm) => F(mm / 1000, 3).replace(/0$/, '');
+    function poleText(p) {
+        return p ? `sloup ${p.typ} (${p.maker}): průměr paty d₂ = ${mmToCz(p.d2)} m, hloubka založení h = ${F(p.h, 1)} m, délka ${F(p.l, 1)} m, F = ${F(p.F, 0)} kN` : '';
+    }
+
     function renderDims() {
         const e = selectedImage;
         if (!e) return;
         const pole = e.shape === 'pole';
         let html = `<h3>🎯 Přesné hodnoty — ${e.label}</h3><div class="dim-row">`;
-        if (pole) {
+        if (pole && fixedBase()) {
+            state.dims.Dbase = String(CFG.POLE_BASE_D);
+            const opts = CFG.POLES.map((r) => `<option value="${r[0]}" ${r[0] === state.dims.pole ? 'selected' : ''}>${r[0].replace(',', ',')} – ${F(r[1][0], 1)} m / ${F(r[2], 0)} kN</option>`).join('');
+            html += `<div class="fg"><label for="dim-pole">Sloup (ČEZd KL A0201.201A)</label>
+                <select id="dim-pole" data-dim="pole"><option value="" ${state.dims.pole ? '' : 'selected'}>– vyber sloup –</option>${opts}</select></div>
+                <div class="fg"><label for="dim-poleMaker">Výrobce</label>
+                <select id="dim-poleMaker" data-dim="poleMaker">${CFG.POLE_MAKERS.map((m, i) => `<option value="${i}" ${String(i) === String(state.dims.poleMaker) ? 'selected' : ''}>${m}</option>`).join('')}</select></div>`;
+            html += `</div><p class="hint">Pata pro výpočet zemniče je pevně <b>${F(CFG.POLE_BASE_D)} m</b> (kruhy 1 / 3 / 5 m → D₁ = 2,50 · D₂ = 6,50 · D₃ = 10,50 m). Sloup je uveden v modelu, schématu a protokolu.</p><div class="dim-row">`;
+        } else if (pole) {
             html += field('Dbase', 'Průměr paty sloupu / základu [m]', {
                 ph: 'Např. 0,5', min: 0.01,
                 hint: 'Kruhy 1 / 3 / 5 m od neživých částí (D₁ = D + 2, D₂ = D₁ + 4, D₃ = D₂ + 4).'
@@ -210,7 +226,7 @@ document.addEventListener('DOMContentLoaded', () => {
             rhoMeasured: num($('rho-measured').value),
             building: tsTyp.value,
             system: selectedImage ? selectedImage.system : null,
-            Dbase: num(d.Dbase), a1: num(d.a1), b1: num(d.b1), a2: num(d.a2), b2: num(d.b2),
+            Dbase: fixedBase() ? CFG.POLE_BASE_D : num(d.Dbase), a1: num(d.a1), b1: num(d.b1), a2: num(d.a2), b2: num(d.b2),
             a0: num(d.a0), b0: num(d.b0),
             Lp: num(d.Lp), nStrips: shapeOf(tsTyp.value) === 'pole' ? 1 : parseInt(d.nStrips, 10) || 1,
             nRods: parseInt(d.nRods, 10), etaTnOverride: num(d.etaTn),
@@ -274,6 +290,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 lastResult.r.earthing.steps.filter((s) => /^D\d$/.test(s.key) && s.custom).forEach((s) => out.push(`${s.key.replace('D', '')}. obvod (atyp): S <b>${F(s.S)} m²</b> → D<sub>ekv</sub> <b>${F(s.value)} m</b>`));
                 return out.join(' · ');
             }
+            if (fixedBase()) out.push(chosenPole() ? `<b>${esc(poleText(chosenPole()))}</b>` : '<b>Vyber sloup</b> – bez něj nelze vygenerovat protokol');
             if (e.shape === 'pole' && input.Dbase > 0) {
                 const g = C.poleGeometry(input.Dbase);
                 out.push(`D₁ = <b>${F(g.D1)} m</b> (z 0,6)`, `D₂ = <b>${F(g.D2)} m</b> (z 0,8)`);
@@ -553,9 +570,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (pole) {
             E.push(`<rect class="dts" x="${-a0 / 2}" y="${-b0 / 2}" width="${a0}" height="${b0}"/>`);
             if (input.building.includes('stozar')) { Ln(-a0 / 2, -b0 / 2, a0 / 2, b0 / 2, 'dtsx'); Ln(a0 / 2, -b0 / 2, -a0 / 2, b0 / 2, 'dtsx'); }
-            else E.push(`<circle class="dtsc" cx="0" cy="0" r="${a0 * 0.32}"/>`);
+            else if (!chosenPole()) E.push(`<circle class="dtsc" cx="0" cy="0" r="${a0 * 0.32}"/>`);
         } else E.push(`<rect class="dts" x="${-a0 / 2}" y="${-b0 / 2}" width="${a0}" height="${b0}"/>`);
         T(0, b0 / 2 + fs * 1.05, input.building.startsWith('us_') ? 'ÚS' : 'DTS', { a: 'middle', k: 0.85, cls: 'bold' });
+        const pl = chosenPole();
+        if (pl) {
+            E.push(`<circle class="pole" cx="0" cy="0" r="${(pl.d2 / 2000).toFixed(4)}"/>`); // skutečná pata sloupu d₂ uvnitř paty 0,5 m
+            T(0, b0 / 2 + fs * 2.05, `sloup ${pl.typ} · d₂ ${mmToCz(pl.d2)} m · h ${F(pl.h, 1)} m`, { a: 'middle', k: 0.72, cls: 'halo' });
+        }
         // kóta DTS (nad čtverečkem) + u kiosku i svisle
         const dim = (xa, ya, xb, yb, txt, vertical) => {
             Ln(xa, ya, xb, yb, 'dim');
@@ -628,6 +650,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 .axis{stroke:#bbb;stroke-width:${sw.toFixed(4)};stroke-dasharray:${(fs * 0.5).toFixed(3)} ${(fs * 0.3).toFixed(3)}}
                 .dts{fill:#f4f4f4;stroke:#111;stroke-width:${(sw * 2).toFixed(4)}}
                 .dtsc{fill:none;stroke:#111;stroke-width:${(sw * 1.5).toFixed(4)}}
+                .pole{fill:#9aa0a6;stroke:#111;stroke-width:${(sw * 0.8).toFixed(4)}}
                 .dtsx{stroke:#555;stroke-width:${sw.toFixed(4)}}
                 .dim,.ext{stroke:#333;stroke-width:${(sw * 0.9).toFixed(4)}}
                 .ext{stroke:#999;stroke-dasharray:${(fs * 0.2).toFixed(3)} ${(fs * 0.2).toFixed(3)}}
@@ -637,7 +660,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 .rod{fill:#c62828}
                 .scale{stroke:#111;stroke-width:${(sw * 1.3).toFixed(4)}}
                 text{font-family:Inter,sans-serif;fill:#222}
-                .bold{font-weight:700} .vykt{fill:#e0641b} .dimt{fill:#111} .muted{fill:#777}
+                .halo{paint-order:stroke;stroke:#fff;stroke-width:${(fs * 0.28).toFixed(3)};stroke-linejoin:round} .bold{font-weight:700} .vykt{fill:#e0641b} .dimt{fill:#111} .muted{fill:#777}
             </style>${E.join('')}</svg>`;
     }
 
@@ -675,6 +698,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Upozornění se zobrazují jen při modelování (krok Model), do protokolu / PDF se nedávají.
         const meta = [
             `Typ: <b>${esc(b.label)}</b>`, `Zemnič: <b>${esc(selectedImage.label)}</b>`, `Datum měření: <b>${fmtDate(input.date)}</b>`,
+            ...(chosenPole() ? [`Sloup: <b>${esc(chosenPole().typ)}</b> (${esc(chosenPole().maker)}, KL A0201.201A) – d₂ = ${mmToCz(chosenPole().d2)} m, h = ${F(chosenPole().h, 1)} m`] : []),
             `Podmínky: <b>${input.condition === 'dest' ? 'déšť / mokro' : 'sucho'}</b> (K = ${F(res.K)}, ${MONTHS_CZ[r.month - 1]})`,
             `ρ<sub>vyp</sub> = <b>${F(C.r1(res.rhoVyp), 1)} Ω·m</b>`
         ].map((x) => `<span>${x}</span>`).join('');
@@ -913,7 +937,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const rt = lastResult && (lastResult.r.assessment.checks.find((c) => c.key === 'rtmax') || lastResult.r.assessment.checks.find((c) => c.key === 'us'));
         return {
             shape: b.shape, tower: !!b.tower, system: selectedImage ? selectedImage.system : 'KK',
-            Dbase: num(d.Dbase) > 0 ? num(d.Dbase) : 0.5, a0: num(d.a0) > 0 ? num(d.a0) : 3.5, b0: num(d.b0) > 0 ? num(d.b0) : 3,
+            Dbase: fixedBase() ? CFG.POLE_BASE_D : (num(d.Dbase) > 0 ? num(d.Dbase) : 0.5),
+            lockBase: fixedBase(), pole: chosenPole(), a0: num(d.a0) > 0 ? num(d.a0) : 3.5, b0: num(d.b0) > 0 ? num(d.b0) : 3,
             Lp: num(d.Lp) > 0 ? num(d.Lp) : 12.5, nStrips: parseInt(d.nStrips, 10) || 1, nRods: parseInt(d.nRods, 10) || 8,
             custom: d.custom || null,
             result: lastResult ? { R: lastResult.r.earthing.R, ok: lastResult.r.assessment.ok, max: rt ? rt.max : NaN } : null
@@ -940,6 +965,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const err = document.querySelector('#live-msgs .msg.err');
             if (!err) formError('Vyplňte rezistivitu a všechny rozměry zemniče.');
             $('live-msgs').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+        if (fixedBase() && !chosenPole()) {
+            formError('Vyber sloup (DTS jednosloupová) – v části Přesné hodnoty pod modelem.');
+            const ps = $('dim-pole'); if (ps) { ps.scrollIntoView({ behavior: 'smooth', block: 'center' }); ps.focus(); }
             return;
         }
         if (!window.katex) { formError('Nepodařilo se načíst KaTeX (vendor/katex) – vzorce nelze vykreslit.'); return; }

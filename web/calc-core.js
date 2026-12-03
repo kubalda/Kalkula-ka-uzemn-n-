@@ -52,6 +52,36 @@
     U_VTP_US: 150,
     U_VTP_US_CLAUSE: 'úsekový spínač – venkovní vedení vn v obcích, PNE 33 0000-1 ed.7 tab. č. 4 bod 2 b); ČEZd TST 0017r00 čl. 3.2.6.2.3',
 
+    // Betonové sloupy vn/nn – ČEZd KL A0201.201A, str. 9/12 „Parametry betonových sloupů“.
+    // Dvojice hodnot: [Sloupárna Majdalena (modrá), ELV Produkt (červená)].
+    // [typ m/kN, l [m], F [kN], h – hloubka založení [m], d1 – průměr vrcholu [mm], d2 – průměr paty [mm], Sv [m²], m [kg]]
+    // U DTS jednosloupové je pata pro výpočet zemniče pevně POLE_BASE_D = 0,5 m; sloup je informativní.
+    POLE_BASE_D: 0.5,
+    POLE_MAKERS: ['Sloupárna Majdalena', 'ELV Produkt'],
+    POLES: [
+      ['9/3', [9.0, 9.1], 3.0, [1.6, 1.6], [180, 180], [302, 309], 1.8, [884, 870]],
+      ['9/6', [9.0, 9.1], 6.0, [1.6, 1.6], [222, 220], [332, 349], 2.1, [1194, 1170]],
+      ['9/10', [9.0, 9.1], 10.0, [1.8, 1.8], [222, 220], [332, 349], 2.1, [1242, 1190]],
+      ['9/12', [9.0, 9.1], 12.0, [1.8, 2.0], [222, 220], [332, 349], 2.1, [1255, 1290]],
+      ['9/15', [9.0, 9.1], 15.0, [1.8, 2.0], [222, 220], [332, 349], 2.1, [1280, 1300]],
+      ['9/20', [9.0, 9.1], 20.0, [2.0, 2.0], [222, 220], [332, 349], 2.1, [1320, 1330]],
+      ['10,5/3', [10.5, 10.6], 3.0, [1.8, 1.8], [180, 180], [317, 330], 2.2, [1097, 1140]],
+      ['10,5/6', [10.5, 10.6], 6.0, [1.8, 2.0], [222, 220], [347, 370], 2.6, [1455, 1420]],
+      ['10,5/10', [10.5, 10.6], 10.0, [2.0, 2.0], [222, 220], [347, 370], 2.6, [1544, 1450]],
+      ['10,5/12', [10.5, 10.6], 12.0, [2.0, 2.0], [222, 220], [347, 370], 2.6, [1550, 1490]],
+      ['10,5/15', [10.5, 10.6], 15.0, [2.0, 2.0], [222, 220], [347, 370], 2.6, [1590, 1550]],
+      ['10,5/20', [10.5, 10.6], 20.0, [2.0, 2.0], [222, 220], [347, 370], 2.6, [1733, 1670]],
+      ['10,5/25', [10.5, 10.6], 25.0, [2.0, 2.0], [244, 250], [378, 408], 2.8, [2160, 2230]],
+      ['12/3', [12.0, 12.1], 3.0, [2.0, 2.0], [180, 180], [332, 352], 2.7, [1323, 1360]],
+      ['12/6', [12.0, 12.1], 6.0, [2.0, 2.0], [222, 220], [363, 392], 3.1, [1726, 1790]],
+      ['12/10', [12.0, 12.1], 10.0, [2.0, 2.0], [222, 220], [363, 392], 3.1, [1872, 1820]],
+      ['12/12', [12.0, 12.1], 12.0, [2.0, 2.0], [222, 220], [363, 392], 3.1, [1872, 1830]],
+      ['12/15', [12.0, 12.1], 15.0, [2.0, 2.0], [222, 220], [363, 392], 3.1, [1920, 1880]],
+      ['12/20', [12.0, 12.1], 20.0, [2.0, 2.0], [222, 220], [363, 392], 3.1, [1980, 2000]],
+      ['13,5/6', [13.5, 13.6], 6.0, [2.0, 2.0], [222, 220], [378, 413], 3.7, [2083, 2150]],
+      ['13,5/10', [13.5, 13.6], 10.0, [2.0, 2.0], [222, 220], [378, 413], 3.7, [2120, 2180]]
+    ],
+
     // OTEVŘENÝ BOD 2: koeficient K podle měsíce – obr. č. 2 PNE 33 0000-1 ed.7 (str. 43), čl. 6.3.2.2.
     // Hodnoty dle zadání (tolerance ±0,05). Kontrolní digitalizace obr. 2 (hodnota na svislé
     // čáře měsíce, přesnost skenu cca ±0,02):
@@ -361,6 +391,13 @@
     var D1 = Dbase + 2, D2 = D1 + 4, D3 = D2 + 4;
     return { D1: D1, D2: D2, D3: D3 };
   }
+  /** Parametry sloupu z KL A0201.201A pro výrobce (0 = Majdalena, 1 = ELV). */
+  function poleInfo(typ, maker) {
+    var row = CONFIG.POLES.filter(function (r) { return r[0] === typ; })[0];
+    if (!row) return null;
+    var i = maker === 1 ? 1 : 0;
+    return { typ: row[0], maker: CONFIG.POLE_MAKERS[i], l: row[1][i], F: row[2], h: row[3][i], d1: row[4][i], d2: row[5][i], Sv: row[6], m: row[7][i] };
+  }
   /** Kiosk: pomocná funkce – obvody 1 m a 2 m od půdorysu a×b */
   function kioskFromFootprint(a, b) {
     return { a1: a + 2, b1: b + 2, a2: a + 4, b2: b + 4 };
@@ -635,7 +672,7 @@
     fmt: fmt, parallel: parallel, r1: r1, r2: r2, seasonalK: seasonalK, harmonicMean: harmonicMean,
     resistivityA: resistivityA, resistivityB: resistivityB, resistivityMeasured: resistivityMeasured,
     Rstrip: Rstrip, Rring: Rring, Rrod: Rrod, Deq: Deq, rodSpacing: rodSpacing, etaTn: etaTn,
-    poleGeometry: poleGeometry, kioskFromFootprint: kioskFromFootprint,
+    poleGeometry: poleGeometry, poleInfo: poleInfo, kioskFromFootprint: kioskFromFootprint,
     polyArea: polyArea, polyPerimeter: polyPerimeter, pointInPoly: pointInPoly, minClearance: minClearance,
     computeEarthing: computeEarthing, assess: assess, trenches: trenches, computeAll: computeAll
   };
