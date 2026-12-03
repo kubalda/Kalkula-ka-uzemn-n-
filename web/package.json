@@ -1,6 +1,6 @@
 {
   "name": "kalkulacka-uzemneni",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "private": true,
   "scripts": {
     "test": "node --test test/*.test.js",

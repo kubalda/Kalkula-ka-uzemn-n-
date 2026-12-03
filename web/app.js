@@ -566,16 +566,16 @@ document.addEventListener('DOMContentLoaded', () => {
             if (g.Lp > cut) { const bx = st + dir * cut * 0.75; E.push(`<rect x="${(bx - fs * 0.35).toFixed(3)}" y="${(-fs * 0.5).toFixed(3)}" width="${(fs * 0.7).toFixed(3)}" height="${fs.toFixed(3)}" fill="#fff"/>`); Ln(bx - fs * 0.45, fs * 0.4, bx - fs * 0.05, -fs * 0.4, 'brk'); Ln(bx + fs * 0.05, fs * 0.4, bx + fs * 0.45, -fs * 0.4, 'brk'); }
             T((st + end) / 2, -fs * 0.55, `pásek L = ${F(g.Lp)} m`, { a: 'middle', k: 0.85 });
         });
-        // DTS / pata
+        // DTS / pata – u zvoleného sloupu jen čtverec o velikosti paty sloupu d₂ (výpočet dál s patou 0,5 m)
+        const pl = chosenPole();
+        const sq = pl ? pl.d2 / 1000 : a0;
         if (pole) {
-            E.push(`<rect class="dts" x="${-a0 / 2}" y="${-b0 / 2}" width="${a0}" height="${b0}"/>`);
+            E.push(`<rect class="dts" x="${-sq / 2}" y="${-sq / 2}" width="${sq}" height="${sq}"/>`);
             if (input.building.includes('stozar')) { Ln(-a0 / 2, -b0 / 2, a0 / 2, b0 / 2, 'dtsx'); Ln(a0 / 2, -b0 / 2, -a0 / 2, b0 / 2, 'dtsx'); }
             else if (!chosenPole()) E.push(`<circle class="dtsc" cx="0" cy="0" r="${a0 * 0.32}"/>`);
         } else E.push(`<rect class="dts" x="${-a0 / 2}" y="${-b0 / 2}" width="${a0}" height="${b0}"/>`);
         T(0, b0 / 2 + fs * 1.05, input.building.startsWith('us_') ? 'ÚS' : 'DTS', { a: 'middle', k: 0.85, cls: 'bold' });
-        const pl = chosenPole();
         if (pl) {
-            E.push(`<circle class="pole" cx="0" cy="0" r="${(pl.d2 / 2000).toFixed(4)}"/>`); // skutečná pata sloupu d₂ uvnitř paty 0,5 m
             T(0, b0 / 2 + fs * 2.05, `sloup ${pl.typ} · d₂ ${mmToCz(pl.d2)} m · h ${F(pl.h, 1)} m`, { a: 'middle', k: 0.72, cls: 'halo' });
         }
         // kóta DTS (nad čtverečkem) + u kiosku i svisle
@@ -585,8 +585,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (vertical) { Ln(xa - t, ya, xa + t, ya, 'dim'); Ln(xb - t, yb, xb + t, yb, 'dim'); T(xa - fs * 0.4, (ya + yb) / 2 - fs * 0.45, txt, { a: 'end', k: 0.8, cls: 'dimt' }); }
             else { Ln(xa, ya - t, xa, ya + t, 'dim'); Ln(xb, yb - t, xb, yb + t, 'dim'); T((xa + xb) / 2, ya - fs * 0.35, txt, { a: 'middle', k: 0.8, cls: 'dimt' }); }
         };
-        const dy0 = -b0 / 2 - fs * 0.9;
-        dim(-a0 / 2, dy0, a0 / 2, dy0, `${F(a0)} m`);
+        const dy0 = -(pole ? sq : b0) / 2 - fs * 0.9;
+        if (pl) dim(-sq / 2, dy0, sq / 2, dy0, `${mmToCz(pl.d2)} m`);
+        else dim(-a0 / 2, dy0, a0 / 2, dy0, `${F(a0)} m`);
         if (!pole) dim(-a0 / 2 - fs * 0.9, -b0 / 2, -a0 / 2 - fs * 0.9, b0 / 2, `${F(b0)} m`, true);
         // řetězová kóta vzdáleností od DTS (vlevo pod osou)
         if (!g.custom) {
@@ -646,11 +647,12 @@ document.addEventListener('DOMContentLoaded', () => {
             <style>
                 .ze{fill:none;stroke:#111;stroke-width:${(sw * 2.2).toFixed(4)};stroke-dasharray:${(fs * 0.55).toFixed(3)} ${(fs * 0.35).toFixed(3)}}
                 .strip{stroke-dasharray:${(fs * 0.55).toFixed(3)} ${(fs * 0.35).toFixed(3)}}
-                .conn{stroke:#111;stroke-width:${(sw * 2.2).toFixed(4)};stroke-dasharray:${(fs * 0.55).toFixed(3)} ${(fs * 0.35).toFixed(3)}}
-                .axis{stroke:#c8c8c8;stroke-width:${(sw * 0.6).toFixed(4)};stroke-dasharray:${(fs * 1.2).toFixed(3)} ${(fs * 0.25).toFixed(3)} ${(fs * 0.15).toFixed(3)} ${(fs * 0.25).toFixed(3)}}
+                ${pole ? `.conn{stroke:#111;stroke-width:${(sw * 2.2).toFixed(4)};stroke-dasharray:${(fs * 0.55).toFixed(3)} ${(fs * 0.35).toFixed(3)}}
+                .axis{stroke:#c8c8c8;stroke-width:${(sw * 0.6).toFixed(4)};stroke-dasharray:${(fs * 1.2).toFixed(3)} ${(fs * 0.25).toFixed(3)} ${(fs * 0.15).toFixed(3)} ${(fs * 0.25).toFixed(3)}}`
+                : `.conn{stroke:#555;stroke-width:${(sw * 1.2).toFixed(4)}}
+                .axis{stroke:#bbb;stroke-width:${sw.toFixed(4)};stroke-dasharray:${(fs * 0.5).toFixed(3)} ${(fs * 0.3).toFixed(3)}}`}
                 .dts{fill:#f4f4f4;stroke:#111;stroke-width:${(sw * 2).toFixed(4)}}
                 .dtsc{fill:none;stroke:#111;stroke-width:${(sw * 1.5).toFixed(4)}}
-                .pole{fill:#9aa0a6;stroke:#111;stroke-width:${(sw * 0.8).toFixed(4)}}
                 .dtsx{stroke:#555;stroke-width:${sw.toFixed(4)}}
                 .dim,.ext{stroke:#333;stroke-width:${(sw * 0.9).toFixed(4)}}
                 .ext{stroke:#999;stroke-dasharray:${(fs * 0.2).toFixed(3)} ${(fs * 0.2).toFixed(3)}}

@@ -1,2 +1,2 @@
 // Generováno scripts/make-manifest.js – neupravovat ručně.
-window.KALK_VERZE = '2.0.4';
+window.KALK_VERZE = '2.0.5';

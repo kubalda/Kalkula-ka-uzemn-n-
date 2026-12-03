@@ -301,12 +301,15 @@
 
       // stavba
       if (g.shape === 'pole') {
-        const r = g.r0, cx = sx(0), cy = sy(0), rp = Math.max(r * view.k, P * 2);
+        // zvolený sloup: jen čtverec o velikosti paty sloupu d₂ (výpočet dál s patou 0,5 m)
+        const r = m.pole ? m.pole.d2 / 2000 : g.r0, cx = sx(0), cy = sy(0), rp = Math.max(r * view.k, P * 2);
         for (let y = -rp; y <= rp; y += P) for (let x = -rp; x <= rp; x += P) {
           const d = Math.hypot(x + P / 2, y + P / 2);
-          const inside = m.tower ? (Math.abs(x) <= rp * 0.75 && Math.abs(y) <= rp * 0.75) : d <= rp;
+          const sqr = m.pole && !m.tower;
+          const inside = m.tower ? (Math.abs(x) <= rp * 0.75 && Math.abs(y) <= rp * 0.75) : sqr ? (Math.abs(x + P / 2) <= rp && Math.abs(y + P / 2) <= rp) : d <= rp;
           if (!inside) continue;
-          ctx.fillStyle = m.tower ? COL.steelD : (d > rp - P * 1.2 ? COL.concD : (x + y < -rp * 0.4 ? COL.concL : COL.conc));
+          const rim = sqr ? Math.max(Math.abs(x + P / 2), Math.abs(y + P / 2)) > rp - P * 1.2 : d > rp - P * 1.2;
+          ctx.fillStyle = m.tower ? COL.steelD : (rim ? COL.concD : (x + y < -rp * 0.4 ? COL.concL : COL.conc));
           ctx.fillRect(Math.floor((cx + x) / P) * P, Math.floor((cy + y) / P) * P, P, P);
         }
         if (m.tower) { // příhradová konstrukce shora
@@ -325,10 +328,8 @@
         ctx.fillStyle = COL.door; ctx.fillRect(Math.floor((x0 + w - P) / P) * P, Math.floor((y0 + h * 0.4) / P) * P, P, Math.max(P * 2, Math.round(h * 0.2 / P) * P));
       }
 
-      // zvolený sloup (DTS jednosloupová): skutečná pata d₂ uvnitř paty 0,5 m
+      // zvolený sloup (DTS jednosloupová): popisek (čtverec paty d₂ kreslí blok „stavba“)
       if (g.shape === 'pole' && m.pole) {
-        ctx.beginPath(); ctx.arc(sx(0), sy(0), Math.max(m.pole.d2 / 2000 * view.k, 2), 0, 2 * Math.PI);
-        ctx.fillStyle = '#6b7178'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#1b1f24'; ctx.stroke();
         pill(sx(0) + 70, sy(0) - Math.max(g.r0 * view.k, 6) - 14, `sloup ${m.pole.typ} · d₂ ${fmt(m.pole.d2 / 1000, 3)} m · h ${fmt(m.pole.h, 1)} m`);
       }
       // tyče
