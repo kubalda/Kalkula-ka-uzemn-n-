@@ -99,8 +99,14 @@ async function walk(page, ts, { stopAtModel = true } = {}) {
     ok(`${tag}: ÚS – A: vysvětlivka zmizí, limit 12,5 Ω`, !(await visible(page, 'remote-box')) && /12,50 Ω/.test(await txt('[data-env-limit="A"]')));
     await page.click('#next-btn');
     await page.waitForSelector('#scr-model:not(.hidden)');
+    ok(`${tag}: ÚS jednosloupový – výběr typu sloupu a výrobce, žádný průměr paty`,
+      (await page.locator('#dim-pole').count()) === 1 && (await page.locator('#dim-poleMaker').count()) === 1 && (await page.locator('#dim-Dbase').count()) === 0);
+    await page.click('#calc-btn'); await page.waitForTimeout(200);
+    ok(`${tag}: ÚS jednosloupový – bez sloupu protokol nejde`, !(await visible(page, 'protocol-wrapper')) && /Vyber sloup/.test(await txt('#live-msgs')));
+    await page.selectOption('#dim-pole', '12/10');
     await page.click('#calc-btn');
     await page.waitForSelector('#protocol-wrapper:not(.hidden)');
+    ok(`${tag}: ÚS jednosloupový – sloup v protokolu`, /Sloup: 12\/10/.test(await txt('#proto-pages')));
     const checks = await page.$$eval('.check-list li', (ls) => ls.map((l) => l.textContent.replace(/\s+/g, ' ')));
     ok(`${tag}: ÚS – protokol: R_E,max = 5·75/30 = 12,5 Ω a U_vT`, checks.some((t) => t.includes('=12,50')) && checks.some((t) => /106,6 V/.test(t)), checks.map((t) => t.slice(0, 80)).join(' | '));
     ok(`${tag}: ÚS – doporučení 3 kruhů`, checks.some((t) => /3 ekvipotenciální kruhy/.test(t)));

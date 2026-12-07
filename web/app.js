@@ -126,8 +126,8 @@ document.addEventListener('DOMContentLoaded', () => {
             <select id="dim-${id}" data-dim="${id}">${values.map((x) => `<option value="${x}" ${String(x) === v ? 'selected' : ''}>${x}</option>`).join('')}</select></div>`;
     }
 
-    // ─── DTS jednosloupová: pata pevně 0,5 m, výběr sloupu z KL A0201.201A (informativně) ───
-    const fixedBase = () => tsTyp.value === 'dts_1sloup';
+    // ─── DTS a ÚS jednosloupové: pata pevně 0,5 m, výběr sloupu z KL A0201.201A (informativně) ───
+    const fixedBase = () => tsTyp.value === 'dts_1sloup' || tsTyp.value === 'us_1sloup';
     const chosenPole = () => (fixedBase() && state.dims.pole ? C.poleInfo(state.dims.pole, state.dims.poleMaker === '1' ? 1 : 0) : null);
     const mmToCz = (mm) => F(mm / 1000, 3).replace(/0$/, '');
     function poleText(p) {

@@ -19,7 +19,7 @@ const CASES = [
   { name: 'kiosk-KKP2', ts: 'dts_kiosk', idx: 1, dims: { a0: 3.5, b0: 3, Lp: 12.5, nStrips: '2' }, expect: 9.23 },
   { name: 'kiosk-KKT10', ts: 'dts_kiosk', idx: 2, dims: { a0: 3.5, b0: 3, nRods: '10', etaTn: 0.70 }, expect: 12.00 },
   { name: 'kiosk-KKT10-grafP1', ts: 'dts_kiosk', idx: 2, dims: { a0: 3.5, b0: 3, nRods: '10' } },
-  { name: 'US-KK-150V', ts: 'us_1sloup', idx: 0, dims: { Dbase: 0.5 }, us: true, expect: 17.64, limitExpected: '=25,00' },
+  { name: 'US-KK-150V', ts: 'us_1sloup', idx: 0, dims: { pole: '12/10' }, us: true, expect: 17.64, limitExpected: '=25,00' },
   { name: 'sloup-KK-atyp-vysek', ts: 'dts_1sloup', idx: 0, dims: { pole: '9/10' }, atyp: true, expectAbove: 17.64 },
   { name: 'stozar-rho40-prisnejsi', ts: 'dts_stozar', idx: 0, dims: { Dbase: 0.5 }, rho: 40, strictExpected: true }
 ];
@@ -65,7 +65,7 @@ const CASES = [
     } else if (!(await page.evaluate(() => document.getElementById('pos-us').classList.contains('hidden')))) { console.log('DETAIL DTS – zobrazila se volba ÚS'); fail++; }
     await page.click('#next-btn');
     await page.waitForSelector('#scr-model:not(.hidden)');
-    if (c.ts === 'dts_1sloup') {
+    if (c.ts.endsWith('_1sloup')) {
       const hs0 = await page.evaluate(() => document.getElementById('model-canvas')._editor.handles());
       if (await page.locator('#dim-Dbase').count() || hs0.some((h) => h.id === 'Dbase')) { console.log('DETAIL pata není zamknutá'); fail++; }
     }
@@ -112,7 +112,7 @@ const CASES = [
     }));
     if (c.expectAbove && !(R > c.expectAbove)) ok = false; // výsek → menší plocha → vyšší odpor
     if (c.atyp && !(await page.evaluate(() => /atypický tvar/.test(document.getElementById('proto-pages').textContent)))) ok = false;
-    if (c.ts === 'dts_1sloup' && !(await page.evaluate((t) => document.getElementById('proto-pages').textContent.includes('Sloup: ' + t), c.dims.pole))) ok = false;
+    if (c.ts.endsWith('_1sloup') && !(await page.evaluate((t) => document.getElementById('proto-pages').textContent.includes('Sloup: ' + t), c.dims.pole))) ok = false;
     if (c.limitExpected && !info.checks.some((t) => t.includes(c.limitExpected))) ok = false; // ÚS: R_E,max = 5·150/30 = 25 Ω
     if (c.strictExpected && !info.checks.some((t) => /1,5⋅UvTp/.test(t) && /3,75/.test(t))) ok = false;
     if (info.overflow || info.pages < 1) ok = false; // nic nesmí přetékat přes stránku
