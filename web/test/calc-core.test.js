@@ -191,6 +191,10 @@ test('Posouzení ÚS – prostředí A/B/C, limit podle počtu kruhů, U_vT dle 
   assert.strictEqual(C.kRho1(300, 150), 1.35); assert.strictEqual(C.kRho1(150, 300), 1);
   // (19) s páskem: U_vT · R_t / R_t_kr
   const v19 = C.assess({ R: 8, Rkr: 10, building: 'us_1sloup', system: 'KKP', usEnv: 'B', rho1: 200 }).checks.find((x) => x.key === 'uvt');
+  const base = { date: '2026-01-15', condition: 'sucho', applySeasonal: true, rhoMode: 'M', rhoMeasured: 236.8, Dbase: 0.5, usEnv: 'B' };
+  const wP = C.computeAll(Object.assign({ building: 'us_1sloup', system: 'KKP', Lp: 12.5, nStrips: 1 }, base)).warnings;
+  assert.ok(wP.some((w) => /TST 0017 kap\. 3\.2\.6\.2/.test(w) && /nedoporučuje/.test(w)), 'ÚS + pásek → upozornění TST');
+  assert.ok(!C.computeAll(Object.assign({ building: 'dts_1sloup', system: 'KKP', Lp: 12.5, nStrips: 1 }, base)).warnings.some((w) => /Úsekový spínač/.test(w)), 'DTS beze změny');
   assert.strictEqual(v19.eq, '19'); near(v19.UvT, 72, '0,015·200·30·0,8', 1e-9);
 });
 

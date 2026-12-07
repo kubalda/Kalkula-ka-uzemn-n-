@@ -729,6 +729,13 @@
     var a = assess({ R: e.R, building: input.building, system: input.system, UvTp: input.UvTp, IE: input.IE, strict: strict,
       usEnv: input.usEnv, rhoS: input.rhoS > 0 ? input.rhoS : rho1, rho1: rho1, rho3: input.rho3,
       Rkr: rkrStep.length ? rkrStep[rkrStep.length - 1].value : undefined });
+    // ÚS – doplnění kruhů dalšími prvky (jen upozornění při modelování, do protokolu se nedává)
+    if (BUILDINGS[input.building].us && input.system === 'KKP') {
+      warnings.push('Úsekový spínač s páskem: doplnění ekvipotenciálních kruhů zemnicím paprskem se obecně nedoporučuje – připouští se jen, když požadovanou hodnotu nesplní tři kruhy (příp. s tyčemi), nebo když tři kruhy nelze z prostorových důvodů instalovat; pásek nesmí zavléct potenciál k cizím vodivým prvkům (ČEZd TST 0017 kap. 3.2.6.2; PNE 33 3301-1 ed.2 čl. 7.2.2). Zdůvodni v PD.');
+    }
+    if (BUILDINGS[input.building].us && input.system === 'KKT') {
+      warnings.push('Úsekový spínač s tyčemi: přednostně se použijí tři kruhy (PNE 33 3301-1 ed.2 čl. 7.2.2). Tyče snižují odpor hlavně tehdy, když zasáhnou do vrstvy půdy s nižší rezistivitou (PNE 33 3301-1 ed.2 čl. 7.2.3).');
+    }
     var tr = trenches(e.geometry, input.system);
     return { resistivity: res, earthing: e, assessment: a, trenches: tr, warnings: warnings, month: month };
   }
