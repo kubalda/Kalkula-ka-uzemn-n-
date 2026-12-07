@@ -42,7 +42,7 @@ const NEED = {
       }));
       const all = info.text + ' ' + info.tex;
       const need = NEED.base.concat(shape === 'kiosk' ? NEED.kiosk : [], NEED[sys] || [], ts.startsWith('us_') ? NEED.us.concat([sys === 'KKK' ? 'k = 7,5 (tři' : 'k = 5,0 (dva']) : NEED.dts);
-      if (ts === 'dts_1sloup') need.push('Sloup: 12/10', 'sloup 12/10 · d₂ 0,363 m');
+      if (ts === 'dts_1sloup') need.push('Sloup: 12/10', 'sloup 12/10: pata d₂ = 0,363 m');
       // ÚS: R_tMAX se nepočítá
       if (ts.startsWith('us_') && all.includes('R_{tMAX}')) need.push('BEZ R_tMAX U ÚS');
       const missing = need.filter((s) => !all.includes(s));

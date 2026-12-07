@@ -554,7 +554,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const span = Math.max(x1 - x0, ob[3] - ob[1]);
         const fs = span / 21, sw = span / 280;
         const labW = fs * 12.5;                      // místo vpravo pro popisky výkopů
-        const vb = [x0 - fs * 6.5, ob[1] - fs * 3.6, (x1 - x0) + fs * 6.5 + labW, (ob[3] - ob[1]) + fs * 3.6 + fs * 6.2];
+        const pl = chosenPole();
+        const legRows = 2 + (sys === 'KKT' ? 1 : 0);   // pás, (tyče), DTS / ÚS
+        // popisky výkopů vpravo: když vpravo vede pásek, celý sloupec popisků nad osu (nic se nekříží s páskem)
+        const labBottom = ob[1] + fs * (0.6 + (rings.length - 1) * 2.3 + 1.3);
+        const labShift = strips.length && labBottom > -fs * 0.8 ? labBottom + fs * 0.8 : 0;
+        const topM = fs * (1.6 + legRows * 1.1) + labShift;
+        // řetězová kóta: když se popisek nevejde do úseku, vzdálenosti se vypíší pod kótou
+        const chainXs = g.custom ? [] : [pole ? g.Dbase / 2 : a0 / 2].concat(rings.map((rg) => (rg.type === 'circle' ? rg.r : rg.a / 2)));
+        const chainNarrow = chainXs.some((x, i) => i && (x - chainXs[i - 1]) < fs * 0.8 * 0.55 * 7);
+        const botM = fs * 6.2;
+        const vb = [x0 - fs * 6.5, ob[1] - topM, (x1 - x0) + fs * 6.5 + labW, (ob[3] - ob[1]) + topM + botM];
         const E = [];
         const T = (x, y, txt, o = {}) => E.push(`<text x="${x.toFixed(3)}" y="${y.toFixed(3)}" font-size="${((o.k || 1) * fs).toFixed(3)}" text-anchor="${o.a || 'start'}"${o.cls ? ` class="${o.cls}"` : ''}>${txt}</text>`);
         const Ln = (xa, ya, xb, yb, cls) => E.push(`<line class="${cls}" x1="${xa.toFixed(3)}" y1="${ya.toFixed(3)}" x2="${xb.toFixed(3)}" y2="${yb.toFixed(3)}"/>`);
@@ -577,63 +587,68 @@ document.addEventListener('DOMContentLoaded', () => {
             const end = st + dir * Lv;
             Ln(st, 0, end, 0, 'ze strip');
             if (g.Lp > cut) { const bx = st + dir * cut * 0.75; E.push(`<rect x="${(bx - fs * 0.35).toFixed(3)}" y="${(-fs * 0.5).toFixed(3)}" width="${(fs * 0.7).toFixed(3)}" height="${fs.toFixed(3)}" fill="#fff"/>`); Ln(bx - fs * 0.45, fs * 0.4, bx - fs * 0.05, -fs * 0.4, 'brk'); Ln(bx + fs * 0.05, fs * 0.4, bx + fs * 0.45, -fs * 0.4, 'brk'); }
-            T((st + end) / 2, -fs * 0.55, `pásek L = ${F(g.Lp)} m`, { a: 'middle', k: 0.85 });
         });
         // DTS / pata – u zvoleného sloupu jen čtverec o velikosti paty sloupu d₂ (výpočet dál s patou 0,5 m)
-        const pl = chosenPole();
         const sq = pl ? pl.d2 / 1000 : a0;
         if (pole) {
             E.push(`<rect class="dts" x="${-sq / 2}" y="${-sq / 2}" width="${sq}" height="${sq}"/>`);
             if (input.building.includes('stozar')) { Ln(-a0 / 2, -b0 / 2, a0 / 2, b0 / 2, 'dtsx'); Ln(a0 / 2, -b0 / 2, -a0 / 2, b0 / 2, 'dtsx'); }
             else if (!chosenPole()) E.push(`<circle class="dtsc" cx="0" cy="0" r="${a0 * 0.32}"/>`);
         } else E.push(`<rect class="dts" x="${-a0 / 2}" y="${-b0 / 2}" width="${a0}" height="${b0}"/>`);
-        T(0, b0 / 2 + fs * 1.05, input.building.startsWith('us_') ? 'ÚS' : 'DTS', { a: 'middle', k: 0.85, cls: 'bold' });
-        if (pl) {
-            T(0, b0 / 2 + fs * 2.05, `sloup ${pl.typ} · d₂ ${mmToCz(pl.d2)} m · h ${F(pl.h, 1)} m`, { a: 'middle', k: 0.72, cls: 'halo' });
-        }
-        // kóta DTS (nad čtverečkem) + u kiosku i svisle
+        // kiosk: označení uvnitř půdorysu, rozměry v legendě (nic nekříží obvody ani popisky)
+        if (!pole) T(0, fs * 0.3, 'DTS', { a: 'middle', k: Math.min(0.85, a0 / fs / 2.4), cls: 'bold' });
         const dim = (xa, ya, xb, yb, txt, vertical) => {
             Ln(xa, ya, xb, yb, 'dim');
             const t = fs * 0.35;
             if (vertical) { Ln(xa - t, ya, xa + t, ya, 'dim'); Ln(xb - t, yb, xb + t, yb, 'dim'); T(xa - fs * 0.4, (ya + yb) / 2 - fs * 0.45, txt, { a: 'end', k: 0.8, cls: 'dimt' }); }
             else { Ln(xa, ya - t, xa, ya + t, 'dim'); Ln(xb, yb - t, xb, yb + t, 'dim'); T((xa + xb) / 2, ya - fs * 0.35, txt, { a: 'middle', k: 0.8, cls: 'dimt' }); }
         };
-        const dy0 = -(pole ? sq : b0) / 2 - fs * 0.9;
-        if (pl) dim(-sq / 2, dy0, sq / 2, dy0, `${mmToCz(pl.d2)} m`);
-        else dim(-a0 / 2, dy0, a0 / 2, dy0, `${F(a0)} m`);
-        if (!pole) dim(-a0 / 2 - fs * 0.9, -b0 / 2, -a0 / 2 - fs * 0.9, b0 / 2, `${F(b0)} m`, true);
         // řetězová kóta vzdáleností od DTS (vlevo pod osou)
         if (!g.custom) {
-            const xs = [pole ? g.Dbase / 2 : a0 / 2].concat(rings.map((rg) => (rg.type === 'circle' ? rg.r : rg.a / 2)));
+            const xs = chainXs;
             const yc = ob[3] + fs * 1.6;
             xs.forEach((x, i) => { Ln(-x, (i ? 0 : b0 / 2), -x, yc + fs * 0.3, 'ext'); });
-            for (let i = 1; i < xs.length; i++) dim(-xs[i], yc, -xs[i - 1], yc, `${F(xs[i] - xs[i - 1])} m`);
-            T(-xs[xs.length - 1], yc + fs * 1.25, `vzdálenost od ${pole ? 'paty' : 'půdorysu'} DTS`, { k: 0.7, cls: 'muted' });
+            for (let i = 1; i < xs.length; i++) dim(-xs[i], yc, -xs[i - 1], yc, chainNarrow ? '' : `${F(xs[i] - xs[i - 1])} m`);
+            const who = (pole ? 'paty ' : 'půdorysu ') + (input.building.startsWith('us_') ? 'ÚS' : 'DTS');
+            const list = xs.slice(1).map((x, i) => `${F(x - xs[i])} m`).join(' + ');
+            T(-xs[xs.length - 1], yc + fs * 1.25, chainNarrow ? `vzdálenost od ${who}: ${list}` : `vzdálenost od ${who}`, { k: 0.7, cls: chainNarrow ? '' : 'muted' });
         }
         // průměry (Ø) – vlevo dole
+        // vodorovné vynášecí čáry nad osou vlevo – nekříží kóty pod osou ani popisky výkopů
         rings.forEach((rg, i) => {
-            const ang = (125 + i * 12) * Math.PI / 180, dx = Math.cos(ang), dy = Math.sin(ang);
-            const d = hit(rg, dx, dy), px = dx * d, py = dy * d;
-            const lx = ob[0] - fs * 0.6, ly = py + fs * (0.9 + i * 0.2);
-            Ln(px, py, lx + fs * 0.2, ly - fs * 0.3, 'lead');
+            const yy = -fs * (1.0 + i * 1.3);
+            let px = 0;               // průsečík vodorovné přímky y = yy s obvodem vlevo
+            if (rg.type === 'circle') px = -Math.sqrt(Math.max(rg.r * rg.r - yy * yy, 0));
+            else if (rg.type === 'rect') px = -rg.a / 2;
+            else { const P = rg.pts; for (let k = 0; k < P.length; k++) { const A = P[k], B = P[(k + 1) % P.length]; if ((A[1] - yy) * (B[1] - yy) <= 0 && A[1] !== B[1]) { const xx = A[0] + (yy - A[1]) * (B[0] - A[0]) / (B[1] - A[1]); if (xx < px) px = xx; } } }
+            const py = yy, lx = ob[0] - fs * 0.6, ly = yy + fs * 0.3;
+            Ln(px, py, lx + fs * 0.2, py, 'lead');
             const txt = rg.type === 'circle' ? `Ø ${F(2 * rg.r)} m` : rg.type === 'rect' ? `${F(rg.a)} × ${F(rg.b)} m` : `D ekv ${F(r.earthing.steps.find((s) => s.key === 'D' + (i + 1)).value)} m`;
             T(lx, ly, txt, { a: 'end', k: 0.85 });
         });
         // výkopy – oranžové popisky vpravo nahoře
         const lx = Math.max(ob[2], 0) + fs * 1.2;
+        const lyOf = (i) => ob[1] + fs * (0.6 + (rings.length - 1 - i) * 2.3) - labShift;
+        const cross = (a, b, c, d) => { const o = (p, q, r2) => Math.sign((q[0] - p[0]) * (r2[1] - p[1]) - (q[1] - p[1]) * (r2[0] - p[0])); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+        let vykAng = -40;
+        for (const angTry of [-40, -34, -46, -28, -52, -22]) {
+            const segs = rings.map((rg, i) => { const a = angTry * Math.PI / 180, d = hit(rg, Math.cos(a), Math.sin(a)); return [[Math.cos(a) * d, Math.sin(a) * d], [lx - fs * 0.2, lyOf(i) + fs * 0.25]]; });
+            if (!segs.some((s1, i) => segs.some((s2, j) => j > i && cross(s1[0], s1[1], s2[0], s2[1])))) { vykAng = angTry; break; }
+        }
         rings.forEach((rg, i) => {
-            const ang = (-48 + i * 9) * Math.PI / 180, dx = Math.cos(ang), dy = Math.sin(ang);
+            const ang = vykAng * Math.PI / 180, dx = Math.cos(ang), dy = Math.sin(ang);
             const d = hit(rg, dx, dy), px = dx * d, py = dy * d;
-            const ly = ob[1] + fs * (0.6 + (rings.length - 1 - i) * 2.3);
+            const ly = lyOf(i);
             Ln(px, py, lx - fs * 0.2, ly + fs * 0.25, 'vyk');
             T(lx, ly, `Výkop (${i + 1})`, { k: 0.9, cls: 'vykt bold' });
             T(lx, ly + fs * 1.0, `${prurez(Z[i])} (z${'₁₂₃'[i]} = ${F(Z[i])} m)`, { k: 0.78, cls: 'vykt' });
         });
         if (strips.length) {
-            const end = stripStart + Lv;
-            const ly = fs * 1.4;
-            Ln(end - fs * 0.6, 0, Math.min(end + fs * 0.4, lx + labW * 0.5), ly - fs * 0.8, 'vyk');
-            T(Math.min(end - fs * 1.5, lx), ly, `Výkop (P) ${prurez(Z[0])} (z = ${F(Z[0])} m)`, { k: 0.78, cls: 'vykt' });
+            const ly = fs * 1.9, tx = Math.max(lx, stripStart + fs * 0.6);
+            const target = Math.min(tx + fs * 1.2, stripStart + Lv - fs * 0.3);
+            Ln(target, 0, tx - fs * 0.2, ly - fs * 0.35, 'vyk');
+            T(tx, ly, `Výkop (P) – ${strips.length > 1 ? '2 × ' : ''}pásek L = ${F(g.Lp)} m`, { k: 0.9, cls: 'vykt bold' });
+            T(tx, ly + fs * 1.0, `${prurez(Z[0])} (z = ${F(Z[0])} m)`, { k: 0.78, cls: 'vykt' });
         }
         // tyče
         let rods = [];
@@ -647,7 +662,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const lgx = vb[0] + fs * 0.6, lgy = vb[1] + fs * 1.1;
         Ln(lgx, lgy - fs * 0.3, lgx + fs * 1.6, lgy - fs * 0.3, 'ze');
         T(lgx + fs * 2, lgy, 'zemnící pás FeZn 30×4 – čárkovaný', { k: 0.72 });
-        if (rods.length) { E.push(`<circle class="rod" cx="${(lgx + fs * 0.8).toFixed(3)}" cy="${(lgy + fs * 0.8).toFixed(3)}" r="${(fs * 0.32).toFixed(3)}"/>`); T(lgx + fs * 2, lgy + fs * 1.1, `tyč SR02 L 1,5 m (${rods.length} ks)`, { k: 0.72 }); }
+        let lrow = 1;
+        if (rods.length) { E.push(`<circle class="rod" cx="${(lgx + fs * 0.8).toFixed(3)}" cy="${(lgy + fs * 0.8).toFixed(3)}" r="${(fs * 0.32).toFixed(3)}"/>`); T(lgx + fs * 2, lgy + fs * 1.1, `tyč SR02 L 1,5 m (${rods.length} ks)`, { k: 0.72 }); lrow++; }
+        {
+            const yy = lgy + fs * 1.1 * lrow, q = fs * 0.32, cx = lgx + fs * 0.8, cy = yy - fs * 0.3;
+            E.push(`<rect class="dts" x="${(cx - q).toFixed(3)}" y="${(cy - q).toFixed(3)}" width="${(2 * q).toFixed(3)}" height="${(2 * q).toFixed(3)}"/>`);
+            if (input.building.includes('stozar')) { Ln(cx - q, cy - q, cx + q, cy + q, 'dtsx'); Ln(cx + q, cy - q, cx - q, cy + q, 'dtsx'); }
+            const who = input.building.startsWith('us_') ? 'ÚS' : 'DTS';
+            T(lgx + fs * 2, yy, !pole ? `DTS – půdorys ${F(a0)} × ${F(b0)} m`
+                : pl ? `${who} – sloup ${esc(pl.typ)}: pata d₂ = ${mmToCz(pl.d2)} m, h = ${F(pl.h, 1)} m`
+                    : `${who} – pata ${F(g.Dbase)} × ${F(g.Dbase)} m`, { k: 0.72 });
+        }
         // D₁ · D₂ dole + měřítko
         const Ds = r.earthing.steps.filter((s) => /^D\d$/.test(s.key)).map((s) => s.value);
         const Dvals = Ds.length ? Ds : [g.D1, g.D2].concat(sys === 'KKK' ? [g.D3] : []);

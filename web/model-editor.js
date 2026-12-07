@@ -178,6 +178,7 @@
       const c = document.createElement('canvas');
       c.width = canvas.width; c.height = canvas.height;
       const b = c.getContext('2d');
+      b.fillStyle = COL.grass[0]; b.fillRect(0, 0, c.width, c.height);
       b.scale(dpr, dpr);
       for (let y = 0; y < cssH; y += P) for (let x = 0; x < cssW; x += P) {
         const n = (((x / P) * 73856093) ^ ((y / P) * 19349663)) >>> 0;
@@ -259,7 +260,9 @@
       labels = []; handleList = [];
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (!bg) bg = background();
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0); ctx.restore();
+      // nejdřív plná barva – při neceločíselném dpr mají dlaždice trávy poloprůhledné spoje a prosvítal by předchozí snímek
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'copy'; ctx.fillStyle = COL.grass[0];
+      ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(bg, 0, 0); ctx.restore();
 
       // mřížka 1 m / 5 m
       const [wx0, wy1] = toWorld(0, 0), [wx1, wy0] = toWorld(cssW, cssH);
