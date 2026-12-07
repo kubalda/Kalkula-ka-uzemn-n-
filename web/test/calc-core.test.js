@@ -165,20 +165,33 @@ test('R_tMAX = 2·U_vTp/I_RES – tab. 5.1 PNE 33 3301-1 ed.2', () => {
   near(C.assess({ R: 1, building: 'dts_stozar', system: 'KK', strict: true }).checks[0].max, 3.75, 'čl. 5.1.1', 1e-9);
 });
 
-test('Posouzení ÚS – U_vTp vždy 150 V, jen R_E,max = k·U/I_E (bez R_tMAX)', () => {
-  // zadaných 75 V se u ÚS ignoruje → 150 V (PNE 33 0000-1 tab. 4 bod 2 b)
-  const a = C.assess({ R: 9.62, building: 'us_1sloup', system: 'KK', UvTp: 75, IE: 30 });
-  assert.strictEqual(a.checks.length, 1, 'u ÚS jen jedna podmínka');
-  const us = a.checks[0];
-  assert.strictEqual(us.key, 'us'); assert.strictEqual(us.UvTp, 150);
-  near(us.max, 25, 'R_E,max = 5·150/30 = 25 Ω', 1e-9); assert.ok(us.ok && a.ok); // 9,62 ≤ 25 (příklad uživatele)
-  assert.match(us.uvtpClause, /tab\. č\. 4 bod 2 b\)/); assert.match(us.uvtpClause, /3\.2\.6\.2\.3/);
-  near(C.assess({ R: 30, building: 'us_1sloup', system: 'KKK' }).checks[0].max, 37.5, 'k = 7,5 → 37,5 Ω', 1e-9);
-  assert.ok(!C.assess({ R: 26, building: 'us_stozar', system: 'KK' }).ok, '26 Ω > 25 Ω');
+test('Posouzení ÚS – prostředí A/B/C, limit podle počtu kruhů, U_vT dle (18)', () => {
+  const lim = (env, sys, extra) => C.assess(Object.assign({ R: 1, building: 'us_1sloup', system: sys, usEnv: env }, extra)).checks[0];
+  // R_E,max = k · U_vTp / I_E (PNE 33 0000-1 čl. 3.4.3.1.2 c), k = 5 / 7,5
+  near(lim('A', 'KK').max, 12.5, 'A, 2 kruhy', 1e-9); near(lim('A', 'KKK').max, 18.75, 'A, 3 kruhy', 1e-9);
+  near(lim('B', 'KK').max, 25, 'B, 2 kruhy', 1e-9); near(lim('B', 'KKK').max, 37.5, 'B, 3 kruhy', 1e-9);
+  // C – odlehlé: U_vTp = 75·(1 + (1000 + 1,5·455)/1500) = 159,1 V (příklad PNE 33 3301-1 str. 12)
+  const c = lim('C', 'KK', { rhoS: 455 });
+  near(c.UvTp, 159.1, 'U_vTp odlehlé', 1e-9); near(c.max, 26.52, 'C, 2 kruhy', 1e-9);
+  assert.throws(() => lim('C', 'KK', {}), /ρ_S/);
+  // výchozí prostředí B; DTS beze změny
+  assert.strictEqual(C.assess({ R: 9.62, building: 'us_1sloup', system: 'KK' }).checks[0].UvTp, 150);
   near(C.assess({ R: 1, building: 'us_1sloup', system: 'KK', IE: 60 }).checks[0].max, 12.5, '5·150/60', 1e-9);
-  // DTS beze změny: R_tMAX 75 / 150 V
   const d = C.assess({ R: 1, building: 'dts_1sloup', system: 'KK', UvTp: 150 });
-  assert.strictEqual(d.checks[0].key, 'rtmax'); assert.strictEqual(d.checks[0].UvTp, 150);
+  assert.strictEqual(d.checks.length, 1); assert.strictEqual(d.checks[0].key, 'rtmax');
+  // U_vT = k_kr · k_ρ1 · ρ1 · I_RES (PNE 33 3301-1 ed.2 vzorec (18), tab. 7.2)
+  const u2 = C.assess({ R: 9.62, building: 'us_1sloup', system: 'KK', usEnv: 'B', rho1: 236.8 });
+  const v = u2.checks.find((x) => x.key === 'uvt');
+  near(v.UvT, 106.6, '0,015·236,8·30', 1e-9); assert.ok(v.ok && u2.ok); assert.strictEqual(v.rho1max, 333);
+  const uA = C.assess({ R: 9.62, building: 'us_1sloup', system: 'KK', usEnv: 'A', rho1: 236.8 });
+  assert.ok(!uA.ok && uA.hint3, 'A + 2 kruhy nevyhoví → doporučit 3 kruhy');
+  const v3 = C.assess({ R: 9.62, building: 'us_1sloup', system: 'KKK', usEnv: 'A', rho1: 236.8 }).checks.find((x) => x.key === 'uvt');
+  near(v3.UvT, 42.6, '0,006·236,8·30', 1e-9); assert.strictEqual(v3.rho1max, 417);
+  // k_ρ1 (16): ρ1 = 300, ρ3 = 150 → 1,7 − 0,7·0,5 = 1,35
+  assert.strictEqual(C.kRho1(300, 150), 1.35); assert.strictEqual(C.kRho1(150, 300), 1);
+  // (19) s páskem: U_vT · R_t / R_t_kr
+  const v19 = C.assess({ R: 8, Rkr: 10, building: 'us_1sloup', system: 'KKP', usEnv: 'B', rho1: 200 }).checks.find((x) => x.key === 'uvt');
+  assert.strictEqual(v19.eq, '19'); near(v19.UvT, 72, '0,015·200·30·0,8', 1e-9);
 });
 
 test('Výkopy – sloup 3 kruhy a kiosk s 2 pásky', () => {

@@ -521,3 +521,19 @@ body { background: var(--sky); color: var(--ink); min-height: 100vh; }
 .proto-head:empty { display: none; }
 .proto-head .game-top { margin: 0; }
 .proto-head:not(:empty) ~ .proto-actions .pm-link { display: none; }
+
+/* ÚS – prostředí A / B / C */
+.choice-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 700px) { .choice-grid.three { grid-template-columns: 1fr; } }
+.choice b.env-letter { font-family: var(--pixel); font-size: 1.1rem; width: 2rem; height: 2rem; line-height: 2rem; border-radius: 50%; background: var(--leaf); color: var(--parch-l); }
+.remote-box { margin: 0.4rem 0 1rem; padding: 0.9rem 1rem; background: #fffaf0; border: 3px solid var(--gold-d); border-radius: 6px; font-family: var(--read); }
+.remote-box h3 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+.remote-box p { margin: 0 0 0.6rem; font-size: 0.85rem; line-height: 1.45; }
+.remote-table { width: 100%; border-collapse: collapse; margin: 0 0 0.8rem; font-size: 0.85rem; }
+.remote-table td { padding: 0.35rem 0.5rem; border-bottom: 1px solid #e6d7b5; vertical-align: top; line-height: 1.4; }
+.remote-table td:first-child { width: 2rem; font-weight: 800; color: var(--leaf); }
+.muted { color: var(--ink-soft); font-weight: 400; }
+#pos-us .unit-input { display: flex; align-items: stretch; max-width: 16rem; }
+#pos-us .unit-input input { flex: 1; min-width: 0; }
+#pos-us .unit-input span { font-size: 1rem; }
+#pos-us .fg > label { font-family: var(--read); font-size: 0.85rem; }

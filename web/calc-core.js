@@ -51,6 +51,30 @@
     // R_E ≤ k · U_vTp / I_E (PNE 33 0000-1 čl. 3.4.3.1.2 c)); R_tMAX se u ÚS nepočítá.
     U_VTP_US: 150,
     U_VTP_US_CLAUSE: 'úsekový spínač – venkovní vedení vn v obcích, PNE 33 0000-1 ed.7 tab. č. 4 bod 2 b); ČEZd TST 0017r00 čl. 3.2.6.2.3',
+    // ÚS – prostředí podle PNE 33 0000-1 ed.7 tab. č. 4, bod 2 (venkovní vedení vn) a PNE 33 3301-1 ed.2 kap. 5:
+    //   A – lidé s bosýma nohama 75 V, B – obce / lidé obutí 150 V, C – odlehlá místa: U_vTp se vypočte (vzorec (1))
+    US_ENV: {
+      A: { UvTp: 75, label: 'Bosí lidé', clause: 'PNE 33 0000-1 ed.7 tab. č. 4 bod 2 a); PNE 33 3301-1 ed.2 kap. 5 A)',
+        text: 'hřiště, plavecké bazény, kempy, rekreační plochy a podobná místa, kde se mohou vyskytovat lidé s bosýma nohama' },
+      B: { UvTp: 150, label: 'Obec – lidé obutí', clause: 'PNE 33 0000-1 ed.7 tab. č. 4 bod 2 b); PNE 33 3301-1 ed.2 kap. 5 B)',
+        text: 'města, obce, místa zastavěná nedaleko měst a obcí, poblíž silnic a turistických tras – lidé jsou obutí' },
+      C: { UvTp: null, label: 'Odlehlé místo', clause: 'PNE 33 0000-1 ed.7 tab. č. 4 bod 2 c) a příloha č. 10 (A.3); PNE 33 3301-1 ed.2 kap. 5 C), vzorec (1)',
+        text: 'místa, kde se lidé vyskytují zřídka a lze předpokládat, že jsou obutí – U_vTp se vypočte z rezistivity povrchové vrstvy' }
+    },
+    // Odlehlá místa – PNE 33 0000-1 ed.7 poznámka 4) k tabulce č. 4 (vzdálenosti od nejbližší neživé části podpěrného bodu)
+    US_REMOTE_DEF: [
+      'místa v nezastavěných prostorách (např. pole) ve vzdálenosti větší než 10 m od okraje dálnic, silnic a místních komunikací',
+      'místa dále než 50 m od soustředěné občanské a bytové zástavby',
+      'místa dále než 25 m od jednotlivých osamělých budov a továrních objektů mimo soustředěnou zástavbu',
+      'místa dále než 50 m od okraje volných rekreačních a sportovních ploch mimo soustředěnou zástavbu (areály zdraví, jednoduchá hřiště, parkové plochy ap.)',
+      'účelové komunikace určené pro obhospodařování polních a lesních pozemků',
+      'cyklostezky'
+    ],
+    // U_vTp pro odlehlá místa: U_vTp = U_Tp · (1 + (R_F1 + 1,5·ρ_S) / Z_T) – PNE 33 3301-1 ed.2 vzorec (1) s U_Tp = 75 V
+    // (PNE 33 0000-1 příl. 10 uvádí 80 V; 75 V je přísnější a odpovídá tab. č. 4). Z_T = 1500 Ω, R_F1 = 1000 Ω (boty).
+    US_REMOTE: { UTp: 75, ZT: 1500, RF1: 1000, kRF2: 1.5 },
+    // Předpokládané dotykové napětí U_vT = k_kr · k_ρ1 · ρ1 · I_RES (· R_t / R_t_kr) – PNE 33 3301-1 ed.2 vzorce (16)–(19), tab. 7.2
+    K_KR: { 1: 0.075, 2: 0.015, 3: 0.006 },
 
     // Betonové sloupy vn/nn – ČEZd KL A0201.201A, str. 9/12 „Parametry betonových sloupů“.
     // Dvojice hodnot: [Sloupárna Majdalena (modrá), ELV Produkt (červená)].
@@ -609,10 +633,29 @@
   /**
    * p = { R, building, system, UvTp (75|150, výchozí 75; u ÚS vždy 25), IE (≥ 30 A, výchozí 30), strict (1,5·U_vTp) }
    */
+  /** U_vTp pro odlehlé místo z rezistivity povrchové vrstvy ρ_S – PNE 33 3301-1 ed.2 vzorec (1) */
+  function uvtpRemote(rhoS) {
+    if (!(rhoS > 0)) throw err('Pro odlehlé místo zadejte rezistivitu povrchové vrstvy ρ_S.');
+    var c = CONFIG.US_REMOTE, Ra = c.RF1 + c.kRF2 * rhoS;
+    return { UvTp: r1(c.UTp * (1 + Ra / c.ZT)), Ra: Ra, RF2: c.kRF2 * rhoS, rhoS: rhoS, UTp: c.UTp, ZT: c.ZT, RF1: c.RF1 };
+  }
+  /** ÚS: U_vTp podle prostředí A / B / C */
+  function usUvtp(env, rhoS) {
+    var e = CONFIG.US_ENV[env];
+    if (!e) throw err('Zvolte prostředí úsekového spínače (A, B nebo C).');
+    if (env === 'C') { var r = uvtpRemote(rhoS); r.env = 'C'; return r; }
+    return { env: env, UvTp: e.UvTp };
+  }
+  /** k_ρ1 – korekce na nehomogenitu půdy (PNE 33 3301-1 ed.2 vzorce (16), (17)) */
+  function kRho1(rho1, rho3) {
+    return rho3 > 0 && rho1 > rho3 ? r2(1.7 - 0.7 * rho3 / rho1) : 1;
+  }
+
   function assess(p) {
     var b = BUILDINGS[p.building], sys = SYSTEMS[p.system];
     var UvTp = p.UvTp == null || isNaN(p.UvTp) ? 75 : p.UvTp;
-    if (b && b.us) UvTp = CONFIG.U_VTP_US; // ÚS: vždy 150 V, zadaná hodnota se ignoruje
+    var env = null;
+    if (b && b.us) { env = usUvtp(p.usEnv || 'B', p.rhoS); UvTp = env.UvTp; }
     var IE = p.IE == null || isNaN(p.IE) ? CONFIG.IE_MIN : p.IE;
     if (!(IE >= CONFIG.IE_MIN)) throw err('Zemní proud I_E nesmí být nižší než ' + CONFIG.IE_MIN + ' A.');
     if (!(b && b.us) && CONFIG.U_VTP_OPTIONS.indexOf(UvTp) < 0) throw err('U_vTp musí být 75 V nebo 150 V.');
@@ -627,11 +670,27 @@
     if (b && b.us) {
       var k = CONFIG.K_US[sys.kUS];
       var REmax = k * UvTp / IE;
+      var nRings = sys.kUS === 'threeRings' ? 3 : 2;
+      var envDef = CONFIG.US_ENV[env.env];
+      out.env = env;
       out.checks.push({
         key: 'us', label: 'R_E ≤ k · U_vTp / I_E', clause: 'PNE 33 0000-1 čl. 3.4.3.1.2 c); TST 0017 kap. 3.2.6.2',
-        uvtpClause: CONFIG.U_VTP_US_CLAUSE,
-        k: k, UvTp: UvTp, IE: IE, max: REmax, R: p.R, ok: p.R <= REmax
+        uvtpClause: envDef.clause, env: env, nRings: nRings,
+        k: k, UvTp: UvTp, IE: IE, max: r2(REmax), R: p.R, ok: p.R <= REmax
       });
+      // předpokládané dotykové napětí U_vT (PNE 33 3301-1 ed.2 čl. 7.2.2, vzorce (18)/(19))
+      if (p.rho1 > 0) {
+        var kkr = CONFIG.K_KR[nRings], krho = kRho1(p.rho1, p.rho3);
+        var ratio = p.Rkr > 0 && sys.kUS === 'twoRings' && p.system !== 'KK' ? r2(p.R / p.Rkr) : 1;
+        var UvT = r1(kkr * krho * p.rho1 * IE * ratio);
+        out.checks.push({
+          key: 'uvt', label: 'U_vT < U_vTp', eq: ratio !== 1 ? '19' : '18',
+          clause: 'PNE 33 3301-1 ed.2 čl. 7.2.2, vzorec (' + (ratio !== 1 ? '19' : '18') + '), tab. 7.2; kap. 8',
+          kkr: kkr, krho: krho, rho1: p.rho1, rho3: p.rho3 > 0 ? p.rho3 : null, IE: IE, ratio: ratio, R: p.R, Rkr: p.Rkr,
+          nRings: nRings, UvT: UvT, UvTp: UvTp, rho1max: Math.round(UvTp / (kkr * IE)), ok: UvT < UvTp
+        });
+      }
+      if (nRings === 2 && !out.checks.every(function (c) { return c.ok; })) out.hint3 = true;
     }
     out.ok = out.checks.every(function (c) { return c.ok; });
     return out;
@@ -665,7 +724,11 @@
     // Přísnější podmínka 1,5·U_vTp (PNE 33 3301-1 ed.2 čl. 5.1.1) se použije automaticky:
     // stožárová stavba (příhradový / hraněný stožár) a zároveň ρ_vyp < 50 Ωm.
     var strict = BUILDINGS[input.building].tower === true && r1(res.rhoVyp) < CONFIG.RHO_LOW_STRICT;
-    var a = assess({ R: e.R, building: input.building, system: input.system, UvTp: input.UvTp, IE: input.IE, strict: strict });
+    var rkrStep = e.steps.filter(function (s0) { return s0.key === 'ROOO' || s0.key === 'ROO'; });
+    var rho1 = input.rhoMode === 'M' ? input.rhoMeasured : undefined; // naměřená ρ (bez K) – PNE 33 3301-1 čl. 7.2.2
+    var a = assess({ R: e.R, building: input.building, system: input.system, UvTp: input.UvTp, IE: input.IE, strict: strict,
+      usEnv: input.usEnv, rhoS: input.rhoS > 0 ? input.rhoS : rho1, rho1: rho1, rho3: input.rho3,
+      Rkr: rkrStep.length ? rkrStep[rkrStep.length - 1].value : undefined });
     var tr = trenches(e.geometry, input.system);
     return { resistivity: res, earthing: e, assessment: a, trenches: tr, warnings: warnings, month: month };
   }
@@ -677,6 +740,6 @@
     Rstrip: Rstrip, Rring: Rring, Rrod: Rrod, Deq: Deq, rodSpacing: rodSpacing, etaTn: etaTn,
     poleGeometry: poleGeometry, poleInfo: poleInfo, kioskFromFootprint: kioskFromFootprint,
     polyArea: polyArea, polyPerimeter: polyPerimeter, pointInPoly: pointInPoly, minClearance: minClearance,
-    computeEarthing: computeEarthing, assess: assess, trenches: trenches, computeAll: computeAll
+    computeEarthing: computeEarthing, assess: assess, uvtpRemote: uvtpRemote, usUvtp: usUvtp, kRho1: kRho1, trenches: trenches, computeAll: computeAll
   };
 });

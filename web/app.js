@@ -49,7 +49,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 date: measureDate.value, weather: radioVal('weather'),
                 rho: $('rho-measured').value, ts: tsTyp.value,
                 system: selectedImage ? selectedImage.system : null, dims: state.dims,
-                uvtp: $('u-vtp').value, ie: $('i-e').value
+                uvtp: $('u-vtp').value, ie: $('i-e').value,
+                usEnv: radioVal('us-env'), rhoS: $('rho-s').value, rho3: $('rho-3').value
             }));
         } catch (e) { /* úložiště nedostupné */ }
     }
@@ -65,6 +66,9 @@ document.addEventListener('DOMContentLoaded', () => {
         state.system = s.system || null;
         if (s.uvtp) $('u-vtp').value = s.uvtp;
         syncUvtp();
+        if (s.usEnv) setRadio('us-env', s.usEnv);
+        if (s.rhoS) $('rho-s').value = s.rhoS;
+        if (s.rho3) $('rho-3').value = s.rho3;
         $('i-e').value = String(CFG.IE_MIN); // zemní proud napevno 30 A (TST 0017)
     }
 
@@ -94,7 +98,6 @@ document.addEventListener('DOMContentLoaded', () => {
             picker.appendChild(card);
             if (entry.system === state.system) toSelect = [entry, card];
         });
-        $('us-hint').classList.toggle('hidden', !C.BUILDINGS[tsTyp.value].us);
         if (toSelect) selectEntry(toSelect[0], toSelect[1]);
         else { selectedImage = null; dimInputs.classList.add('hidden'); dimInputs.innerHTML = ''; }
     }
@@ -230,7 +233,8 @@ document.addEventListener('DOMContentLoaded', () => {
             a0: num(d.a0), b0: num(d.b0),
             Lp: num(d.Lp), nStrips: shapeOf(tsTyp.value) === 'pole' ? 1 : parseInt(d.nStrips, 10) || 1,
             nRods: parseInt(d.nRods, 10), etaTnOverride: num(d.etaTn),
-            UvTp: C.BUILDINGS[tsTyp.value].us ? CFG.U_VTP_US : parseInt($('u-vtp').value, 10), IE: num($('i-e').value)
+            UvTp: parseInt($('u-vtp').value, 10), IE: num($('i-e').value),
+            usEnv: radioVal('us-env') || 'B', rhoS: num($('rho-s').value), rho3: num($('rho-3').value)
         };
         if (!(input.etaTnOverride > 0)) input.etaTnOverride = undefined;
         if (state.dims.custom && state.dims.custom.rings) input.custom = state.dims.custom; // atypický tvar z modelu
@@ -452,12 +456,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 html += `<li>${c.ok ? '✅' : '❌'} ${texInline(`R_{tMAX} = ${T(c.factor, c.factor % 1 ? 1 : 0)} \\cdot \\frac{U_{vTp}}{I_{RES}} = ${T(c.factor, c.factor % 1 ? 1 : 0)} \\cdot \\frac{${c.UvTp}}{${T(c.IE, c.IE % 1 ? 1 : 0)}} = ${T(c.max)}\\,\\Omega`)}
                     → R = <strong>${F(c.R)} Ω</strong> ${c.ok ? '≤' : '>'} ${F(c.max)} Ω → <strong>${c.ok ? 'VYHOVUJE' : 'NEVYHOVUJE'}</strong>
                     <div class="ref">${esc(c.clause)}. U<sub>vTp</sub> = ${c.UvTp} V (${c.UvTp === 75 ? 'oblast A – DTS se společným uzemněním vn a nn' : 'oblast B'}), I<sub>RES</sub> = ${F(c.IE, 0)} A${c.IE > CFG.IE_MIN ? ' (skutečný proud vyšší než 30 A)' : ' (TST 0017 kap. 3.2.6.2)'}.</div></li>`;
-            } else {
-                html += `<li>${c.ok ? '✅' : '❌'} ${texInline(`R_{E,max} = k \\cdot \\frac{U_{vTp}}{I_E} = ${T(c.k, c.k % 1 ? 1 : 0)} \\cdot \\frac{${c.UvTp}}{${T(c.IE, c.IE % 1 ? 1 : 0)}} = ${T(c.max)}\\,\\Omega`)}
+            } else if (c.key === 'us') {
+                html += `<li>${c.ok ? '✅' : '❌'} ${texInline(`R_{E,max} = k \\cdot \\frac{U_{vTp}}{I_E} = ${T(c.k, c.k % 1 ? 1 : 0)} \\cdot \\frac{${T(c.UvTp, c.UvTp % 1 ? 1 : 0)}}{${T(c.IE, c.IE % 1 ? 1 : 0)}} = ${T(c.max)}\\,\\Omega`)}
                     → R = <strong>${F(c.R)} Ω</strong> ${c.ok ? '≤' : '>'} ${F(c.max)} Ω → <strong>${c.ok ? 'VYHOVUJE' : 'NEVYHOVUJE'}</strong>
-                    <div class="ref">PNE 33 0000-1 ed.7 čl. 3.4.3.1.2 c); ČEZd TST 0017r00 kap. 3.2.6.2. k = ${F(c.k, 1)} (${c.k === 7.5 ? 'tři' : 'dva'} ekvipotenciální kruhy), U<sub>vTp</sub> = ${c.UvTp} V (${esc(c.uvtpClause || '')}), I<sub>E</sub> = ${F(c.IE, 0)} A${c.IE > CFG.IE_MIN ? ' (skutečný proud vyšší než 30 A)' : ''}.</div></li>`;
+                    <div class="ref">PNE 33 0000-1 ed.7 čl. 3.4.3.1.2 c); ČEZd TST 0017r00 kap. 3.2.6.2. k = ${F(c.k, 1)} (${c.k === 7.5 ? 'tři' : 'dva'} ekvipotenciální kruhy), U<sub>vTp</sub> = ${F(c.UvTp, c.UvTp % 1 ? 1 : 0)} V – prostředí ${envText(c.env)} (${esc(c.uvtpClause || '')}), I<sub>E</sub> = ${F(c.IE, 0)} A${c.IE > CFG.IE_MIN ? ' (skutečný proud vyšší než 30 A)' : ''}.</div></li>`;
+            } else if (c.key === 'uvt') {
+                const kr = c.krho !== 1 ? ` \\cdot ${T(c.krho)}` : '';
+                const rat = c.ratio !== 1 ? ` \\cdot \\frac{${T(c.R)}}{${T(c.Rkr)}}` : '';
+                html += `<li>${c.ok ? '✅' : '❌'} ${texInline(`U_{vT} = k_{kr}${c.krho !== 1 ? ' \\cdot k_{\\rho 1}' : ''} \\cdot \\rho_1 \\cdot I_{RES}${c.ratio !== 1 ? ' \\cdot \\frac{R_t}{R_{t,kr}}' : ''} = ${T(c.kkr, 3)}${kr} \\cdot ${T(c.rho1, 1)} \\cdot ${T(c.IE, 0)}${rat} = ${T(c.UvT, 1)}\\,\\mathrm{V}`)}
+                    → U<sub>vT</sub> = <strong>${F(c.UvT, 1)} V</strong> ${c.ok ? '<' : '≥'} U<sub>vTp</sub> = ${F(c.UvTp, c.UvTp % 1 ? 1 : 0)} V → <strong>${c.ok ? 'VYHOVUJE' : 'NEVYHOVUJE'}</strong>
+                    <div class="ref">${esc(c.clause)}. k<sub>kr</sub> = ${F(c.kkr, 3)} (${c.nRings} ekvipotenciální kruhy), ρ<sub>1</sub> = naměřená rezistivita (rozteč 1 m, bez koeficientu K)${c.rho3 ? `, ρ<sub>3</sub> = ${F(c.rho3, 1)} Ω·m → k<sub>ρ1</sub> = ${F(c.krho)} (vzorec 16)` : ', k<sub>ρ1</sub> = 1'}${c.ratio !== 1 ? `, R<sub>t,kr</sub> = ${F(c.Rkr)} Ω (jen kruhy)` : ''}. Max. rezistivita pro ${c.nRings} kruhy a ${F(c.UvTp, c.UvTp % 1 ? 1 : 0)} V: ρ<sub>1max</sub> = ${c.rho1max} Ω·m (tab. 7.1).</div></li>`;
             }
         });
+        if (a.hint3) html += `<li class="hint3">💡 Se 2 kruhy uzemnění nevyhovuje – podle PNE 33 3301-1 ed.2 čl. 7.2.2 se prioritně použijí 3 ekvipotenciální kruhy.</li>`;
         return html + '</ul>';
     }
 
@@ -702,7 +713,8 @@ document.addEventListener('DOMContentLoaded', () => {
             `Typ: <b>${esc(b.label)}</b>`, `Zemnič: <b>${esc(selectedImage.label)}</b>`, `Datum měření: <b>${fmtDate(input.date)}</b>`,
             ...(chosenPole() ? [`Sloup: <b>${esc(chosenPole().typ)}</b> (${esc(chosenPole().maker)}, KL A0201.201A) – d₂ = ${mmToCz(chosenPole().d2)} m, h = ${F(chosenPole().h, 1)} m`] : []),
             `Podmínky: <b>${input.condition === 'dest' ? 'déšť / mokro' : 'sucho'}</b> (K = ${F(res.K)}, ${MONTHS_CZ[r.month - 1]})`,
-            `ρ<sub>vyp</sub> = <b>${F(C.r1(res.rhoVyp), 1)} Ω·m</b>`
+            `ρ<sub>vyp</sub> = <b>${F(C.r1(res.rhoVyp), 1)} Ω·m</b>`,
+            ...(r.assessment.env ? [`Prostředí: <b>${esc(envText(r.assessment.env))}</b> (U<sub>vTp</sub> = ${F(r.assessment.env.UvTp, r.assessment.env.UvTp % 1 ? 1 : 0)} V)`] : [])
         ].map((x) => `<span>${x}</span>`).join('');
         const logo = '<img class="a4-logo" src="images/sb-projekt-logo.png" alt="SB projekt" onerror="this.remove()">';
         const head1 = `<div class="a4-title-block"><div class="a4-title">Výpočet uzemnění dle PNE 33 0000 – 4 – 6. vydání</div>
@@ -799,8 +811,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let current = 'title';
     let reached = -1; // nejvzdálenější krok, na který se uživatel už dostal (do něj se dá klikem vrátit)
     const isUS = () => !!C.BUILDINGS[tsTyp.value].us;
-    // u ÚS se na dotykové napětí neptáme – platí pevně CFG.U_VTP_US (150 V, PNE 33 0000-1 tab. 4 bod 2 b)
-    const skipped = (name) => name === 'posouzeni' && isUS();
+    const skipped = () => false; // dřív se u ÚS Posouzení přeskakovalo; teď se volí prostředí A / B / C
     function markQuest(name) {
         const at = QUEST.indexOf(name);
         if (at > reached) reached = at;
@@ -815,7 +826,7 @@ document.addEventListener('DOMContentLoaded', () => {
             li.tabIndex = canGo ? 0 : -1;
             li.setAttribute('role', 'button');
             li.setAttribute('aria-disabled', canGo ? 'false' : 'true');
-            li.title = skip ? `Úsekový spínač: U_vTp pevně ${CFG.U_VTP_US} V (PNE 33 0000-1 tab. č. 4 bod 2 b)` : canGo ? 'Přejít na krok' : '';
+            li.title = canGo ? 'Přejít na krok' : '';
             if (i === at) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
         });
     }
@@ -865,7 +876,40 @@ document.addEventListener('DOMContentLoaded', () => {
         const focusEl = scr.querySelector('input:not([type=radio]):not([disabled]), .picker-card.selected, .picker-card, [data-next]');
         if (focusEl && name !== 'title') setTimeout(() => focusEl.focus({ preventScroll: true }), 30);
         if (name === 'model' && editor) setTimeout(() => editor.refit(), 0);
+        if (name === 'posouzeni') refreshPosouzeni();
     }
+    // ─── POSOUZENÍ: DTS (75 / 150 V) nebo ÚS (prostředí A / B / C) ───
+    const envText = (env) => env ? `${env.env} – ${CFG.US_ENV[env.env].label.toLowerCase()}` : '';
+    function usRemoteUvtp() {
+        const rhoS = num($('rho-s').value) > 0 ? num($('rho-s').value) : num($('rho-measured').value);
+        try { return C.uvtpRemote(rhoS); } catch (e) { return null; }
+    }
+    function refreshPosouzeni() {
+        const us = isUS();
+        $('pos-dts').classList.toggle('hidden', us);
+        $('pos-us').classList.toggle('hidden', !us);
+        $('h-posouzeni').textContent = us ? 'V jakém prostředí stojí úsekový spínač?' : 'Jaké dotykové napětí platí?';
+        if (!us) return;
+        const sys = selectedImage ? C.SYSTEMS[selectedImage.system] : C.SYSTEMS.KK;
+        const k = CFG.K_US[sys.kUS], nR = sys.kUS === 'threeRings' ? 3 : 2, IE = CFG.IE_MIN;
+        const rem = usRemoteUvtp();
+        $('env-c-uvtp').textContent = rem ? `${F(rem.UvTp, 1)} V` : 'vypočte se';
+        ['A', 'B', 'C'].forEach((e) => {
+            const U = e === 'C' ? (rem && rem.UvTp) : CFG.US_ENV[e].UvTp;
+            document.querySelector(`[data-env-limit="${e}"]`).textContent = U ? `limit ${F(C.r2(k * U / IE))} Ω (${nR} kruhy)` : `${nR} kruhy`;
+        });
+        const isC = radioVal('us-env') === 'C';
+        $('remote-box').classList.toggle('hidden', !isC);
+        if (!$('remote-def').children.length) {
+            $('remote-def').innerHTML = CFG.US_REMOTE_DEF.map((t, i) => `<tr><td>${'abcdef'[i]})</td><td>${esc(t)}</td></tr>`).join('');
+        }
+        const R = CFG.US_REMOTE;
+        $('remote-calc').innerHTML = rem
+            ? `U<sub>vTp</sub> = U<sub>Tp</sub> · (1 + (R<sub>F1</sub> + 1,5 · ρ<sub>S</sub>) / Z<sub>T</sub>) = ${R.UTp} · (1 + (${R.RF1} + 1,5 · ${F(rem.rhoS, 1)}) / ${R.ZT}) = <b>${F(rem.UvTp, 1)} V</b><br>U<sub>Tp</sub> = ${R.UTp} V, R<sub>F1</sub> = ${R.RF1} Ω (boty), Z<sub>T</sub> = ${R.ZT} Ω (lidské tělo) – PNE 33 3301-1 ed.2 vzorec (1), PNE 33 0000-1 ed.7 příloha č. 10.`
+            : 'Zadej rezistivitu – z ní se vypočte U<sub>vTp</sub>.';
+    }
+    document.getElementsByName('us-env').forEach((r) => r.addEventListener('change', () => { refreshPosouzeni(); save(); }));
+    ['rho-s', 'rho-3'].forEach((id) => $(id).addEventListener('input', () => { refreshPosouzeni(); save(); }));
     // kontrola před „Další“
     const CHECKS = {
         rho: () => (num($('rho-measured').value) > 0 ? null : 'Zadej naměřenou rezistivitu půdy (kladné číslo v Ω·m).'),
@@ -875,7 +919,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function next() {
         const err = CHECKS[current] && CHECKS[current]();
         if (err) { const box = $('msgs-' + current); box.innerHTML = ''; formError(err, 'msgs-' + current); return; }
-        if (current === 'posouzeni' || (current === 'zemnic' && isUS())) { enterModel(); return; }
+        if (current === 'posouzeni') { enterModel(); return; }
         show(SCREENS[SCREENS.indexOf(current) + 1]);
     }
     function back() {
@@ -910,7 +954,7 @@ document.addEventListener('DOMContentLoaded', () => {
         show('model');
         update();
     }
-    $('prev-btn').addEventListener('click', () => show(isUS() ? 'zemnic' : 'posouzeni'));
+    $('prev-btn').addEventListener('click', () => show('posouzeni'));
 
     // ─── ODEMČENÍ TVARU (atypický zemnič) ─────────────────────────
     function updateModelTools() {

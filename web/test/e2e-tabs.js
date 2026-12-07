@@ -1,4 +1,4 @@
-// E2E: záložky postupu (klik zpět / dopředu) a ÚS bez otázky na dotykové napětí.
+// E2E: záložky postupu (klik zpět / dopředu) a ÚS s volbou prostředí A / B / C.
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
@@ -83,31 +83,40 @@ async function walk(page, ts, { stopAtModel = true } = {}) {
     await page.click('#quest li[data-q="zemnic"]');
     ok(`${tag}: po znovuotevření klik na Zemnič → Zemnič`, await visible(page, 'scr-zemnic'));
 
-    // ── ÚS: Posouzení se přeskočí, 150 V
+    // ── ÚS: Posouzení s volbou prostředí A / B / C
     await walk(page, 'us_1sloup');
-    ok(`${tag}: ÚS – po zemniči rovnou Model (bez otázky na napětí)`, (await visible(page, 'scr-model')) && !(await visible(page, 'scr-posouzeni')));
-    ok(`${tag}: ÚS – záložka Posouzení označená jako přeskočená`, await page.evaluate(() => document.querySelector('#quest li[data-q="posouzeni"]').classList.contains('skipped')));
-    await page.click('#quest li[data-q="posouzeni"]', { force: true });
-    ok(`${tag}: ÚS – klik na Posouzení nic neudělá`, await visible(page, 'scr-model'));
-    await page.click('#prev-btn');
-    ok(`${tag}: ÚS – Zpět z Modelu vede na Zemnič`, await visible(page, 'scr-zemnic'));
-    await page.click('#scr-zemnic [data-back]');
-    ok(`${tag}: ÚS – Zpět ze Zemniče na Stavbu`, await visible(page, 'scr-stavba'));
-    await page.click('#quest li[data-q="model"]');
-    await page.fill('#dim-Dbase', '0.5');
+    const txt = (sel) => page.evaluate((q) => document.querySelector(q).textContent, sel);
+    ok(`${tag}: ÚS – po zemniči Posouzení s volbou prostředí`, (await visible(page, 'scr-posouzeni')) && (await visible(page, 'pos-us')) && !(await visible(page, 'pos-dts')));
+    ok(`${tag}: ÚS – nadpis o prostředí`, /prostředí/.test(await txt('#h-posouzeni')));
+    ok(`${tag}: ÚS – výchozí B, limit 25 Ω (2 kruhy)`, (await page.isChecked('input[name="us-env"][value="B"]')) && /25,00 Ω \(2 kruhy\)/.test(await txt('[data-env-limit="B"]')));
+    ok(`${tag}: ÚS – vysvětlivka odlehlého místa je skrytá`, !(await visible(page, 'remote-box')));
+    await page.click('label.choice:has(input[name="us-env"][value="C"])');
+    ok(`${tag}: ÚS – klik na Odlehlé → vysvětlivka s body a)–f)`, (await visible(page, 'remote-box')) && (await page.locator('#remote-def tr').count()) === 6);
+    ok(`${tag}: ÚS – odlehlé: U_vTp z naměřené ρ = 142,8 V`, /142,8 V/.test(await txt('#env-c-uvtp')), await txt('#env-c-uvtp'));
+    await page.fill('#rho-s', '455');
+    ok(`${tag}: ÚS – odlehlé s ρS = 455 → 159,1 V (příklad normy)`, /159,1 V/.test(await txt('#env-c-uvtp')) && /26,52 Ω/.test(await txt('[data-env-limit="C"]')));
+    await page.click('label.choice:has(input[name="us-env"][value="A"])');
+    ok(`${tag}: ÚS – A: vysvětlivka zmizí, limit 12,5 Ω`, !(await visible(page, 'remote-box')) && /12,50 Ω/.test(await txt('[data-env-limit="A"]')));
+    await page.click('#next-btn');
+    await page.waitForSelector('#scr-model:not(.hidden)');
     await page.click('#calc-btn');
     await page.waitForSelector('#protocol-wrapper:not(.hidden)');
     const checks = await page.$$eval('.check-list li', (ls) => ls.map((l) => l.textContent.replace(/\s+/g, ' ')));
-    ok(`${tag}: ÚS – jen podmínka R_E,max se 150 V`, checks.length === 1 && /U\s*vTp\s*=\s*150 V/.test(checks[0]), checks.map((t) => t.slice(0, 90)).join(' | '));
-    ok(`${tag}: ÚS – R_E,max = 5·150/30 = 25 Ω`, checks.some((t) => t.includes('=25,00')));
-    // přepnutí ÚS → DTS: Posouzení se zase nabízí
+    ok(`${tag}: ÚS – protokol: R_E,max = 5·75/30 = 12,5 Ω a U_vT`, checks.some((t) => t.includes('=12,50')) && checks.some((t) => /106,6 V/.test(t)), checks.map((t) => t.slice(0, 80)).join(' | '));
+    ok(`${tag}: ÚS – doporučení 3 kruhů`, checks.some((t) => /3 ekvipotenciální kruhy/.test(t)));
+    ok(`${tag}: ÚS – v hlavičce prostředí A`, /Prostředí: A – bosí lidé/.test(await txt('#proto-pages')));
+    // 3 kruhy → vyšší limit
+    await page.click('#quest li[data-q="zemnic"]');
+    await page.locator('#image-picker .picker-card', { hasText: 'Trojit' }).click();
+    await page.click('#quest li[data-q="posouzeni"]');
+    ok(`${tag}: ÚS – 3 kruhy: limit A 18,75 Ω`, /18,75 Ω \(3 kruhy\)/.test(await txt('[data-env-limit="A"]')));
+    // přepnutí ÚS → DTS: původní 75 / 150 V
     await page.click('#quest li[data-q="stavba"]');
     await page.click('.ts-card[data-ts="dts_1sloup"]');
-    ok(`${tag}: po změně na DTS už Posouzení není přeskočené`, !(await page.evaluate(() => document.querySelector('#quest li[data-q="posouzeni"]').classList.contains('skipped'))));
     await page.click('#scr-stavba [data-next]');
     await page.locator('#image-picker .picker-card').nth(0).click();
     await page.click('#scr-zemnic [data-next]');
-    ok(`${tag}: DTS – Posouzení se zase zobrazí`, await visible(page, 'scr-posouzeni'));
+    ok(`${tag}: DTS – Posouzení 75 / 150 V beze změny`, (await visible(page, 'pos-dts')) && !(await visible(page, 'pos-us')) && /Jaké dotykové napětí platí/.test(await txt('#h-posouzeni')));
     ok(`${tag}: žádné chyby JavaScriptu`, errors.length === 0, errors.join(' | '));
     await page.context().close();
   }

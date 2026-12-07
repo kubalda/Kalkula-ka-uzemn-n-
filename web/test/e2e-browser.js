@@ -58,8 +58,12 @@ const CASES = [
     await page.click('#scr-stavba [data-next]');
     await page.locator('#image-picker .picker-card').nth(c.idx).click();
     await page.click('#scr-zemnic [data-next]');
-    // ÚS: na dotykové napětí se neptá (pevně 25 V) → rovnou model
-    if (!c.us) await page.click('#next-btn');
+    // DTS: 75 / 150 V; ÚS: prostředí A / B / C (výchozí B)
+    if (c.us) {
+      const vis = await page.evaluate(() => !document.getElementById('pos-us').classList.contains('hidden') && document.getElementById('pos-dts').classList.contains('hidden'));
+      if (!vis) { console.log('DETAIL ÚS – nezobrazila se volba prostředí'); fail++; }
+    } else if (!(await page.evaluate(() => document.getElementById('pos-us').classList.contains('hidden')))) { console.log('DETAIL DTS – zobrazila se volba ÚS'); fail++; }
+    await page.click('#next-btn');
     await page.waitForSelector('#scr-model:not(.hidden)');
     if (c.ts === 'dts_1sloup') {
       const hs0 = await page.evaluate(() => document.getElementById('model-canvas')._editor.handles());

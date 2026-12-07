@@ -107,14 +107,39 @@
         <!-- ── 5: POSOUZENÍ ── -->
         <section class="screen dialog hidden" id="scr-posouzeni" aria-labelledby="h-posouzeni">
             <div class="dialog-head"><canvas data-icon="bolt" aria-hidden="true"></canvas><h2 id="h-posouzeni">Jaké dotykové napětí platí?</h2></div>
-            <div class="choice-grid two" role="radiogroup" aria-label="Předpokládané dovolené dotykové napětí">
-                <label class="choice"><input type="radio" name="uvtp-choice" value="75" checked><b class="big-num">75 V</b><span class="limit-chip">limit 5 Ω</span><small>oblast A – DTS se společným uzemněním vn a nn, místa s bosýma nohama</small></label>
-                <label class="choice"><input type="radio" name="uvtp-choice" value="150"><b class="big-num">150 V</b><span class="limit-chip">limit 10 Ω</span><small>oblast B – vedení v obcích, u silnic, lidé obutí</small></label>
+            <!-- DTS -->
+            <div id="pos-dts">
+                <div class="choice-grid two" role="radiogroup" aria-label="Předpokládané dovolené dotykové napětí">
+                    <label class="choice"><input type="radio" name="uvtp-choice" value="75" checked><b class="big-num">75 V</b><span class="limit-chip">limit 5 Ω</span><small>oblast A – DTS se společným uzemněním vn a nn, místa s bosýma nohama</small></label>
+                    <label class="choice"><input type="radio" name="uvtp-choice" value="150"><b class="big-num">150 V</b><span class="limit-chip">limit 10 Ω</span><small>oblast B – vedení v obcích, u silnic, lidé obutí</small></label>
+                </div>
+                <p class="hint">Limit R<sub>tMAX</sub> = 2 · U<sub>vTp</sub> / I<sub>RES</sub> se zemním proudem 30 A podle ČEZd TST 0017 kap. 3.2.6.2 (PNE 33 3301-1 ed.2 čl. 5.1, tab. 5.1).</p>
+            </div>
+            <!-- ÚS – prostředí -->
+            <div id="pos-us" class="hidden">
+                <div class="choice-grid three" role="radiogroup" aria-label="Prostředí úsekového spínače">
+                    <label class="choice"><input type="radio" name="us-env" value="A"><b class="env-letter">A</b><b>Bosí lidé</b><b class="big-num">75 V</b><span class="limit-chip" data-env-limit="A">–</span><small>hřiště, koupaliště, kempy, zahrady, rekreační plochy – lidé mohou chodit bosí</small></label>
+                    <label class="choice"><input type="radio" name="us-env" value="B" checked><b class="env-letter">B</b><b>Obec – lidé obutí</b><b class="big-num">150 V</b><span class="limit-chip" data-env-limit="B">–</span><small>města, obce, zastavěná místa nedaleko obcí, u silnic a turistických tras</small></label>
+                    <label class="choice"><input type="radio" name="us-env" value="C"><b class="env-letter">C</b><b>Odlehlé místo</b><b class="big-num" id="env-c-uvtp">vypočte se</b><span class="limit-chip" data-env-limit="C">–</span><small>pole, louky, lesy – lidé se tu vyskytují zřídka a jsou obutí</small></label>
+                </div>
+                <div id="remote-box" class="remote-box hidden">
+                    <h3>Co je odlehlé místo?</h3>
+                    <p>Podle PNE 33 0000-1 ed.7 (poznámka 4 k tabulce č. 4) se odlehlým místem rozumí okolí podpěrného bodu, kde se lidé vyskytují zřídka. Vzdálenosti v bodech a)–d) se měří od nejbližší neživé části podpěrného bodu.</p>
+                    <table class="remote-table"><tbody id="remote-def"></tbody></table>
+                    <div class="fg">
+                        <label for="rho-s">Rezistivita povrchové vrstvy ρ<sub>S</sub> <span class="muted">(nepovinné – jinak se použije naměřená ρ)</span></label>
+                        <div class="unit-input"><input id="rho-s" type="number" step="0.1" min="0" inputmode="decimal"><span>Ω·m</span></div>
+                    </div>
+                    <p class="hint" id="remote-calc"></p>
+                </div>
+                <div class="fg">
+                    <label for="rho-3">Rezistivita při rozteči elektrod 3 m ρ<sub>3</sub> <span class="muted">(nepovinné – pro korekci k<sub>ρ1</sub> na nestejnorodou půdu)</span></label>
+                    <div class="unit-input"><input id="rho-3" type="number" step="0.1" min="0" inputmode="decimal"><span>Ω·m</span></div>
+                </div>
+                <p class="hint">Kontroluje se odpor R<sub>E</sub> ≤ k · U<sub>vTp</sub> / I<sub>E</sub> (k = 5 pro 2 kruhy, 7,5 pro 3 kruhy – PNE 33 0000-1 čl. 3.4.3.1.2 c); TST 0017 kap. 3.2.6.2) a dotykové napětí U<sub>vT</sub> = k<sub>kr</sub> · k<sub>ρ1</sub> · ρ<sub>1</sub> · I<sub>RES</sub> &lt; U<sub>vTp</sub> (PNE 33 3301-1 ed.2 čl. 7.2.2, vzorec (18)). I<sub>E</sub> = 30 A.</p>
             </div>
             <select id="u-vtp" class="hidden" aria-hidden="true" tabindex="-1"><option value="75">75 V</option><option value="150">150 V</option></select>
             <input id="i-e" type="hidden" value="30">
-            <p class="hint">Limit R<sub>tMAX</sub> = 2 · U<sub>vTp</sub> / I<sub>RES</sub> se zemním proudem 30 A podle ČEZd TST 0017 kap. 3.2.6.2 (PNE 33 3301-1 ed.2 čl. 5.1, tab. 5.1).
-                <span id="us-hint" class="hidden"> U ÚS se navíc kontroluje R<sub>E</sub> ≤ k · U<sub>vTp</sub> / I<sub>E</sub> (PNE 33 0000-1 čl. 3.4.3.1.2 c).</span></p>
             <div class="screen-msgs" id="msgs-posouzeni"></div>
             <nav class="dialog-nav"><button type="button" class="wood-btn ghost" data-back>← Zpět</button><button type="button" id="next-btn" class="wood-btn green" data-next>Pokračovat k modelu →</button></nav>
         </section>

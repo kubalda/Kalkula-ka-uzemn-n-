@@ -14,7 +14,7 @@ const NEED = {
   KKP: ['dle vztahu (3-3)', 'dle vztahu (3-14)', 'Výkop (P)'],
   KKT: ['dle vztahu (3-5)', 'dle vztahu (3-11)', 'dle vztahu (3-10)', 'dle vztahu (3-15)', 'tyč SR02'],
   dts: ['PNE 33 3301-1 ed.2 čl. 5.1', 'R_{tMAX}'],
-  us: ['čl. 3.4.3.1.2 c)', 'R_{E,max}', 'UvTp = 150 V (úsekový spínač – venkovní vedení vn v obcích, PNE 33 0000-1 ed.7 tab. č. 4 bod 2 b); ČEZd TST 0017r00 čl. 3.2.6.2.3)']
+  us: ['čl. 3.4.3.1.2 c)', 'R_{E,max}', 'UvTp = 150 V – prostředí B – obec – lidé obutí (PNE 33 0000-1 ed.7 tab. č. 4 bod 2 b)', 'čl. 7.2.2, vzorec (', 'Prostředí: B – obec – lidé obutí']
 };
 (async () => {
   const b = await chromium.launch();
@@ -28,7 +28,7 @@ const NEED = {
       await p.fill('#rho-measured', '120'); await p.click('#scr-rho [data-next]');
       await p.click(`.ts-card[data-ts="${ts}"]`); await p.click('#scr-stavba [data-next]');
       await p.locator('#image-picker .picker-card').nth(idx).click(); await p.click('#scr-zemnic [data-next]');
-      if (!ts.startsWith('us_')) await p.click('#next-btn'); // ÚS: Posouzení se přeskakuje (25 V)
+      await p.click('#next-btn');
       await p.waitForSelector('#scr-model:not(.hidden)');
       if (ts === 'dts_1sloup') await p.selectOption('#dim-pole', '12/10');
       await p.click('#calc-btn'); await p.waitForSelector('#proto-pages .a4');
