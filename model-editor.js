@@ -4,7 +4,7 @@
  * vzdálenosti podle normy (TST 0017: 1 / 3 / 5 m od neživých částí, kiosk 1 a 2 m od půdorysu).
  *
  * ModelEditor.create(canvas, {
- *   get():  { shape:'pole'|'kiosk', tower:bool, system, Dbase, a0, b0, Lp, nStrips, nRods, result:{R, ok, max}|null },
+ *   get():  { shape:'pole'|'kiosk', tower:bool, system, Dbase, lockBase, pole:{typ,d2,h}|null, a0, b0, Lp, nStrips, nRods, result:{R, ok, max}|null },
  *   set(patch, final),   // např. { Dbase: 0.55 } – final=true po puštění myši
  *   pick(field)          // klik na kótu → zaměřit přesné pole (Dbase | a0 | b0 | Lp)
  * }) → { render(), refit(), handles() }
@@ -178,6 +178,7 @@
       const c = document.createElement('canvas');
       c.width = canvas.width; c.height = canvas.height;
       const b = c.getContext('2d');
+      b.fillStyle = COL.grass[0]; b.fillRect(0, 0, c.width, c.height);
       b.scale(dpr, dpr);
       for (let y = 0; y < cssH; y += P) for (let x = 0; x < cssW; x += P) {
         const n = (((x / P) * 73856093) ^ ((y / P) * 19349663)) >>> 0;
@@ -259,7 +260,9 @@
       labels = []; handleList = [];
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (!bg) bg = background();
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0); ctx.restore();
+      // nejdřív plná barva – při neceločíselném dpr mají dlaždice trávy poloprůhledné spoje a prosvítal by předchozí snímek
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'copy'; ctx.fillStyle = COL.grass[0];
+      ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(bg, 0, 0); ctx.restore();
 
       // mřížka 1 m / 5 m
       const [wx0, wy1] = toWorld(0, 0), [wx1, wy0] = toWorld(cssW, cssH);
@@ -274,9 +277,11 @@
       if (g.custom) {
         g.custom.forEach((pts) => strip(pts.flatMap((p, i) => sampleSeg(p, pts[(i + 1) % pts.length]))));
         const outer = g.custom[g.custom.length - 1];
-        const inner = g.shape === 'pole' ? g.r0 : null;
+        const isPole = g.shape === 'pole';
         [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([dx, dy]) => {
-          const start = inner != null ? [dx * inner, dy * inner] : [dx * g.a0 / 2, dy * g.b0 / 2];
+          // sloup: vlevo/vpravo celé od paty, nahoře/dole jen od 1. obvodu
+          const r1 = isPole && dy ? rayDir(g.custom[0], dx, dy) : 0;
+          const start = isPole ? [dx * r1, dy * r1] : [dx * g.a0 / 2, dy * g.b0 / 2];
           const far = rayDir(outer, dx, dy);
           strip(sampleSeg(start, [dx * far, dy * far]));
         });
@@ -284,7 +289,9 @@
         if (g.strips > 1) strip(sampleSeg([g.stripStartNeg, 0], [g.stripStartNeg - g.Lv, 0]));
       } else if (g.shape === 'pole') {
         g.rings.forEach((r) => strip(sampleCircle(r)));
-        [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([dx, dy]) => strip(sampleSeg([dx * g.r0, dy * g.r0], [dx * g.rOut, dy * g.rOut])));
+        // vlevo/vpravo celé od paty, nahoře/dole jen mezi kruhy
+        const rIn = g.rings[0];
+        [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([dx, dy]) => { const a = dx ? 0 : rIn; strip(sampleSeg([dx * a, dy * a], [dx * g.rOut, dy * g.rOut])); });
         if (g.strips) strip(sampleSeg([g.stripStart, 0], [g.stripStart + g.Lv, 0]));
       } else {
         g.o.forEach(([a, b]) => strip(sampleRect(a, b)));
@@ -297,12 +304,15 @@
 
       // stavba
       if (g.shape === 'pole') {
-        const r = g.r0, cx = sx(0), cy = sy(0), rp = Math.max(r * view.k, P * 2);
+        // zvolený sloup: jen čtverec o velikosti paty sloupu d₂ (výpočet dál s patou 0,5 m)
+        const r = m.pole ? m.pole.d2 / 2000 : g.r0, cx = sx(0), cy = sy(0), rp = Math.max(r * view.k, P * 2);
         for (let y = -rp; y <= rp; y += P) for (let x = -rp; x <= rp; x += P) {
           const d = Math.hypot(x + P / 2, y + P / 2);
-          const inside = m.tower ? (Math.abs(x) <= rp * 0.75 && Math.abs(y) <= rp * 0.75) : d <= rp;
+          const sqr = m.pole && !m.tower;
+          const inside = m.tower ? (Math.abs(x) <= rp * 0.75 && Math.abs(y) <= rp * 0.75) : sqr ? (Math.abs(x + P / 2) <= rp && Math.abs(y + P / 2) <= rp) : d <= rp;
           if (!inside) continue;
-          ctx.fillStyle = m.tower ? COL.steelD : (d > rp - P * 1.2 ? COL.concD : (x + y < -rp * 0.4 ? COL.concL : COL.conc));
+          const rim = sqr ? Math.max(Math.abs(x + P / 2), Math.abs(y + P / 2)) > rp - P * 1.2 : d > rp - P * 1.2;
+          ctx.fillStyle = m.tower ? COL.steelD : (rim ? COL.concD : (x + y < -rp * 0.4 ? COL.concL : COL.conc));
           ctx.fillRect(Math.floor((cx + x) / P) * P, Math.floor((cy + y) / P) * P, P, P);
         }
         if (m.tower) { // příhradová konstrukce shora
@@ -321,6 +331,10 @@
         ctx.fillStyle = COL.door; ctx.fillRect(Math.floor((x0 + w - P) / P) * P, Math.floor((y0 + h * 0.4) / P) * P, P, Math.max(P * 2, Math.round(h * 0.2 / P) * P));
       }
 
+      // zvolený sloup (DTS jednosloupová): popisek (čtverec paty d₂ kreslí blok „stavba“)
+      if (g.shape === 'pole' && m.pole) {
+        pill(sx(0) + 70, sy(0) - Math.max(g.r0 * view.k, 6) - 14, `sloup ${m.pole.typ} · d₂ ${fmt(m.pole.d2 / 1000, 3)} m · h ${fmt(m.pole.h, 1)} m`);
+      }
       // tyče
       rodPositions(g).forEach(([x, y]) => {
         const X = Math.floor(sx(x) / P) * P, Y = Math.floor(sy(y) / P) * P;
@@ -339,7 +353,7 @@
           dim(nb[1], nb[0], `${fmt(nb[2])} m`);
           legend.push(`${i + 1}. obvod: S ${fmt(S)} m² · D ekv ${fmt(D)} m · min. ${fmt(nb[2])} m od ${g.shape === 'pole' ? 'paty' : 'půdorysu'} · z ${['0,6', '0,8', '1,0'][i]}`);
         });
-        if (g.shape === 'pole') pill(sx(0), sy(0) + Math.max(g.r0 * view.k, 6) + 14, `pata Ø ${fmt(m.Dbase)} m`, { field: 'Dbase' });
+        if (g.shape === 'pole') pill(sx(0), sy(0) + Math.max(g.r0 * view.k, 6) + 14, `pata Ø ${fmt(m.Dbase)} m`, m.lockBase ? {} : { field: 'Dbase' });
         else pill(sx(0), sy(0), `půdorys ${fmt(g.a0)} × ${fmt(g.b0)} m`, { field: 'a0' });
       } else if (g.shape === 'pole') {
         g.rings.forEach((r, i) => {
@@ -348,7 +362,7 @@
           dim([g.r0, y], [r, y], `${i + 1}. kruh ${fmt(r - g.r0)} m od paty`);
         });
         g.rings.forEach((r, i) => pill(sx(-r * 0.7071) - 30, sy(r * 0.7071) - 12, `D${'₁₂₃'[i]} ${fmt(2 * r)} m · z ${['0,6', '0,8', '1,0'][i]}`));
-        pill(sx(0) - 52, sy(0) + Math.max(g.r0 * view.k, 6) + 12, `pata Ø ${fmt(m.Dbase)} m`, { field: 'Dbase' });
+        pill(sx(0) - 52, sy(0) + Math.max(g.r0 * view.k, 6) + 12, `pata Ø ${fmt(m.Dbase)} m${m.lockBase ? ' (pevně)' : ''}`, m.lockBase ? {} : { field: 'Dbase' });
       } else {
         const [a1, b1] = g.o[0], [a2, b2] = g.o[1];
         const y1 = -b2 / 2 - 0.8, y2 = -b2 / 2 - 1.6;
@@ -380,7 +394,7 @@
       legend.forEach((t, i) => pill(cssW - 10 - 170, cssH - 18 - (legend.length - 1 - i) * 24, t, { size: 11 }));
       // úchyty
       const H = [];
-      if (g.shape === 'pole') H.push({ id: 'Dbase', x: g.r0 * 0.7071, y: -g.r0 * 0.7071, tip: 'Velikost paty' });
+      if (g.shape === 'pole' && !m.lockBase) H.push({ id: 'Dbase', x: g.r0 * 0.7071, y: -g.r0 * 0.7071, tip: 'Velikost paty' });
       else H.push({ id: 'corner', x: g.a0 / 2, y: -g.b0 / 2, tip: 'Rozměr půdorysu' });
       if (g.strips) H.push({ id: 'Lp', x: g.stripStart + g.Lv, y: 0, tip: 'Délka pásku' });
       if (g.custom) {
@@ -508,13 +522,13 @@
       e.preventDefault();
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         if (m.system === 'KKP') api.set({ Lp: clamp(snap(m.Lp + k * (e.shiftKey ? 1 : 0.1), 0.1), 1, 60) }, true);
-      } else if (m.shape === 'pole') api.set({ Dbase: clamp(snap(m.Dbase + k * st, 0.05), 0.2, 4) }, true);
+      } else if (m.shape === 'pole' && !m.lockBase) api.set({ Dbase: clamp(snap(m.Dbase + k * st, 0.05), 0.2, 4) }, true);
       else api.set({ a0: clamp(snap(m.a0 + k * st, 0.05), 1, 20), b0: clamp(snap(m.b0 + k * st, 0.05), 1, 20) }, true);
       refit();
     });
     if (root.ResizeObserver) new ResizeObserver(() => { if (canvas.offsetParent) refit(); }).observe(canvas.parentNode);
 
-    const ed = { render, refit, deleteSelected, hasSelection: () => !!selected, handles: () => handleList.map((h) => Object.assign({}, h)) };
+    const ed = { origin: () => ({ x: sx(0), y: sy(0) }), render, refit, deleteSelected, hasSelection: () => !!selected, handles: () => handleList.map((h) => Object.assign({}, h)) };
     canvas._editor = ed;
     return ed;
   }

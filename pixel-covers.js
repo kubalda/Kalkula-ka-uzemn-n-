@@ -130,7 +130,8 @@
       const R = [1.25, 3.25]; if (system === 'KKK') R.push(5.25);
       const Rout = R[R.length - 1];
       R.forEach(ring);
-      [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([dx, dy]) => seg([dx * 0.35, dy * 0.35], [dx * Rout, dy * Rout]));
+      // propojení: vlevo a vpravo celé od základu, nahoře a dole jen mezi kruhy (od 1. kruhu)
+      [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([dx, dy]) => { const r0 = dx ? 0.35 : R[0]; seg([dx * r0, dy * r0], [dx * Rout, dy * Rout]); });
       if (system === 'KKP') seg([3.25, 0], [L, 0]);
       if (system === 'KKT') for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; rodPts.push([3.25 * Math.cos(a), 3.25 * Math.sin(a)]); }
     } else {
