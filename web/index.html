@@ -141,11 +141,7 @@
                         <p class="hint">Podle ČEZd TST 0017 kap. 3.2.6.2 se počítá s 30 A; je-li skutečný proud vyšší, použije se ta vyšší hodnota. Nižší než 30 A zadat nelze.</p>
                     </div>
                 </div>
-                <div class="fg">
-                    <label for="rho-3">Rezistivita při rozteči elektrod 3 m ρ<sub>3</sub> <span class="muted">(nepovinné – pro korekci k<sub>ρ1</sub> na nestejnorodou půdu)</span></label>
-                    <div class="unit-input"><input id="rho-3" type="number" step="0.1" min="0" inputmode="decimal"><span>Ω·m</span></div>
-                </div>
-                <p class="hint">Kontroluje se odpor R<sub>E</sub> ≤ k · U<sub>vTp</sub> / I<sub>E</sub> (k = 5 pro 2 kruhy, 7,5 pro 3 kruhy – PNE 33 0000-1 čl. 3.4.3.1.2 c); TST 0017 kap. 3.2.6.2) a dotykové napětí U<sub>vT</sub> = k<sub>kr</sub> · k<sub>ρ1</sub> · ρ<sub>1</sub> · I<sub>RES</sub> &lt; U<sub>vTp</sub> (PNE 33 3301-1 ed.2 čl. 7.2.2, vzorec (18)).</p>
+                <p class="hint">Kontroluje se odpor R<sub>E</sub> ≤ k · U<sub>vTp</sub> / I<sub>E</sub> (k = 5 pro 2 kruhy, 7,5 pro 3 kruhy – PNE 33 0000-1 čl. 3.4.3.1.2 c); TST 0017 kap. 3.2.6.2) a dotykové napětí U<sub>vT</sub> = k<sub>kr</sub> · ρ<sub>1</sub> · I<sub>RES</sub> &lt; U<sub>vTp</sub> (PNE 33 3301-1 ed.2 čl. 7.2.2, vzorec (18)).</p>
             </div>
             <select id="u-vtp" class="hidden" aria-hidden="true" tabindex="-1"><option value="75">75 V</option><option value="150">150 V</option></select>
             <input id="i-e" type="hidden" value="30">
