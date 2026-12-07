@@ -807,7 +807,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('#quest li').forEach((li) => {
             const i = QUEST.indexOf(li.dataset.q);
             const skip = skipped(li.dataset.q);
-            const canGo = !skip && i !== at && i <= reached;
+            const canGo = !skip && i !== at; // klikat jde na všechny kroky – dopředu se kontrolují vyplněné údaje
             li.classList.toggle('active', i === at);
             li.classList.toggle('done', i < at);
             li.classList.toggle('skipped', skip);
@@ -819,10 +819,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (i === at) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
         });
     }
-    /** Klik na záložku: zpět kamkoli, dopředu jen na už navštívené kroky a jen přes vyplněné údaje. */
+    /** Klik na záložku: zpět kamkoli, dopředu taky – ale jen přes vyplněné údaje (jinak zastaví na prvním nevyplněném kroku). */
     async function goToQuest(target) {
         const ti = QUEST.indexOf(target);
-        if (ti < 0 || ti > reached || skipped(target)) return;
+        if (ti < 0 || skipped(target)) return;
         const onProtocol = !$('protocol-wrapper').classList.contains('hidden');
         const from = onProtocol ? QUEST.length - 1 : QUEST.indexOf(current);
         if (ti === from) return;

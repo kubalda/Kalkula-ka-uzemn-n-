@@ -31,9 +31,9 @@ async function walk(page, ts, { stopAtModel = true } = {}) {
     // ── DTS: Posouzení se zobrazí, záložky fungují
     await walk(page, 'dts_1sloup');
     ok(`${tag}: DTS – po zemniči přijde Posouzení`, await visible(page, 'scr-posouzeni'));
-    ok(`${tag}: DTS – na budoucí krok (Model) se klikem nedostanu`, !(await page.evaluate(() => document.querySelector('#quest li[data-q="model"]').classList.contains('clickable'))));
-    await page.click('#quest li[data-q="model"]', { force: true });
-    ok(`${tag}: DTS – klik na nenavštívený Model nic neudělá`, await visible(page, 'scr-posouzeni'));
+    ok(`${tag}: DTS – i budoucí krok (Model) je klikací`, await page.evaluate(() => document.querySelector('#quest li[data-q="model"]').classList.contains('clickable')));
+    await page.click('#quest li[data-q="model"]');
+    ok(`${tag}: DTS – klik na ještě nenavštívený Model → Model (vše vyplněno)`, await visible(page, 'scr-model'));
     await page.click('#quest li[data-q="rho"]');
     ok(`${tag}: klik na Rezistivitu → zpět na Rezistivitu`, await visible(page, 'scr-rho'));
     ok(`${tag}: zadaná rezistivita zůstala`, (await page.inputValue('#rho-measured')) === '236.8');
@@ -64,6 +64,24 @@ async function walk(page, ts, { stopAtModel = true } = {}) {
     // klávesnice
     await page.focus('#quest li[data-q="rho"]'); await page.keyboard.press('Enter');
     ok(`${tag}: záložka jde ovládat i Enterem`, await visible(page, 'scr-rho'));
+
+    // ── nové spuštění: hned z Měření klik na Stavbu
+    await page.goto(URL); await page.evaluate(() => localStorage.clear()); await page.reload();
+    await page.click('#start-btn');
+    await page.click('#quest li[data-q="stavba"]');
+    ok(`${tag}: nově z Měření klik na Stavbu bez rezistivity → Rezistivita s chybou`,
+      (await visible(page, 'scr-rho')) && (await page.locator('#msgs-rho .msg.err').count()) === 1);
+    await page.fill('#rho-measured', '236.8');
+    await page.click('#quest li[data-q="stavba"]');
+    ok(`${tag}: po vyplnění klik na Stavbu → Stavba`, await visible(page, 'scr-stavba'));
+    // po znovuotevření aplikace (uložené údaje) jde rovnou přeskočit na Zemnič
+    await page.locator('.ts-card[data-ts="dts_1sloup"]').click();
+    await page.click('#scr-stavba [data-next]');
+    await page.locator('#image-picker .picker-card').nth(0).click();
+    await page.reload();
+    await page.click('#start-btn');
+    await page.click('#quest li[data-q="zemnic"]');
+    ok(`${tag}: po znovuotevření klik na Zemnič → Zemnič`, await visible(page, 'scr-zemnic'));
 
     // ── ÚS: Posouzení se přeskočí, 150 V
     await walk(page, 'us_1sloup');
