@@ -537,3 +537,8 @@ body { background: var(--sky); color: var(--ink); min-height: 100vh; }
 #pos-us .unit-input input { flex: 1; min-width: 0; }
 #pos-us .unit-input span { font-size: 1rem; }
 #pos-us .fg > label { font-family: var(--read); font-size: 0.85rem; }
+.ie-us-box { margin: 0.4rem 0 0.9rem; padding: 0.7rem 0.9rem; background: #fffaf0; border: 2px dashed var(--gold-d); border-radius: 6px; font-family: var(--read); }
+.ie-line { margin: 0 0 0.45rem; font-size: 0.95rem; }
+.game label.check-row { display: flex; align-items: center; gap: 0.55rem; cursor: pointer; font-family: var(--read); font-size: 0.88rem; font-weight: 600; color: var(--ink); margin: 0; }
+.check-row input { width: 1.25rem; height: 1.25rem; accent-color: var(--leaf); margin: 0; }
+#ie-box { margin: 0.7rem 0 0; }

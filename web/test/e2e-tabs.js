@@ -105,6 +105,23 @@ async function walk(page, ts, { stopAtModel = true } = {}) {
     ok(`${tag}: ÚS – protokol: R_E,max = 5·75/30 = 12,5 Ω a U_vT`, checks.some((t) => t.includes('=12,50')) && checks.some((t) => /106,6 V/.test(t)), checks.map((t) => t.slice(0, 80)).join(' | '));
     ok(`${tag}: ÚS – doporučení 3 kruhů`, checks.some((t) => /3 ekvipotenciální kruhy/.test(t)));
     ok(`${tag}: ÚS – v hlavičce prostředí A`, /Prostředí: A – bosí lidé/.test(await txt('#proto-pages')));
+    // vlastní zemní proud I_RES (jen ÚS)
+    await page.click('#quest li[data-q="posouzeni"]');
+    ok(`${tag}: ÚS – I_RES výchozí 30 A, pole skryté`, /30/.test(await txt('#ie-us-show')) && !(await visible(page, 'ie-box')));
+    await page.check('#ie-custom');
+    await page.fill('#ie-us', '20');
+    await page.click('#next-btn');
+    ok(`${tag}: ÚS – I_RES 20 A nepustí dál`, (await visible(page, 'scr-posouzeni')) && /alespoň 30 A/.test(await txt('#msgs-posouzeni')));
+    await page.fill('#ie-us', '50');
+    ok(`${tag}: ÚS – I_RES 50 A → limit A 7,50 Ω`, /7,50 Ω/.test(await txt('[data-env-limit="A"]')));
+    await page.click('#next-btn');
+    await page.waitForSelector('#scr-model:not(.hidden)');
+    await page.click('#calc-btn');
+    await page.waitForSelector('#protocol-wrapper:not(.hidden)');
+    const ch50 = await page.$$eval('.check-list li', (ls) => ls.map((l) => l.textContent.replace(/\s+/g, ' ')));
+    ok(`${tag}: ÚS – protokol s I_RES = 50 A (R_E,max 7,5 Ω, U_vT 177,6 V)`, ch50.some((t) => t.includes('=7,50')) && ch50.some((t) => /177,6 V/.test(t)) && ch50.some((t) => /zadaný skutečný proud/.test(t)), ch50.map((t) => t.slice(0, 80)).join(' | '));
+    await page.click('#quest li[data-q="posouzeni"]');
+    await page.uncheck('#ie-custom');
     // 3 kruhy → vyšší limit
     await page.click('#quest li[data-q="zemnic"]');
     await page.locator('#image-picker .picker-card', { hasText: 'Trojit' }).click();
